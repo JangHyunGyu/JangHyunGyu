@@ -93,6 +93,7 @@ $zipList += Get-Curse 1710286 'LayerSwap'
 $zipList += Get-Curse 1716822 'ForeverLayerHop'
 $zipList += Get-Curse 1724751 'ForeverVisibility'
 $zipList += Get-GitHub 'zakarulcodes/ClearHorizons' 'ClearHorizons-*.zip'
+$zipList += Get-Curse 1745976 'Iris'
 
 # ---- 3. extract and copy (never QuestieTrace, retail GatherMate2 storage, movement speed addons) ----
 $skip = '^(QuestieTrace|GatherMate2Storage_.*|MovementSpeed|WidgetTools|WidgetToolbox.*|DruidResources|DenoNameplate|TheForeverEra|Baganator|Syndicator|Polestar_(deDE|esES|esMX|frFR|ptBR|ruRU|zhCN|zhTW))$'
@@ -179,6 +180,25 @@ if (Test-Path $fvStore) {
     } else { Say 'WARNING: ForeverVisibility IsManaged anchor not found; weather overlap may remain' }
   } else { Say 'ForeverVisibility weatherDensity already left to ClearHorizons' }
 } else { Say 'WARNING: ForeverVisibility Store.lua not found, weather patch skipped' }
+
+
+# ---- 6c. ForeverVisibility: leave brightness/contrast/gamma to Iris ----
+$fvStore = Join-Path $ao 'ForeverVisibility\Store.lua'
+if ((Test-Path $fvStore) -and (Test-Path (Join-Path $ao 'Iris'))) {
+  $txt = [IO.File]::ReadAllText($fvStore, $utf8)
+  if ($txt -notmatch 'Iris owns brightness') {
+    $nl = $lf; if ($txt.Contains($cr + $lf)) { $nl = $cr + $lf }
+    $anchor = '    if entry and entry.key == "weatherDensity" then return false end' + $nl + '    local flag = ns.db and ns.db.manage[entry.key]'
+    $ins = '    if entry and entry.key == "weatherDensity" then return false end' + $nl + '    -- 2026-11-30: Iris owns Brightness, Contrast and Gamma' + $nl + '    if entry and (entry.key == "brightness" or entry.key == "contrast" or entry.key == "gamma") then return false end' + $nl + '    local flag = ns.db and ns.db.manage[entry.key]'
+    if ($txt.Contains($anchor)) {
+      $bak = Join-Path $stage 'backup_ForeverVisibility'
+      New-Item -ItemType Directory -Force $bak | Out-Null
+      Copy-Item $fvStore $bak -Force
+      [IO.File]::WriteAllText($fvStore, $txt.Replace($anchor, $ins), $utf8)
+      Say 'ForeverVisibility brightness/contrast/gamma left to Iris (Store.lua backup in staging)'
+    } else { Say 'WARNING: ForeverVisibility IsManaged Iris anchor not found; picture-cvar overlap may remain' }
+  } else { Say 'ForeverVisibility brightness/contrast/gamma already left to Iris' }
+} elseif (Test-Path $fvStore) { Say 'WARNING: Iris folder missing, brightness overlap patch skipped' }
 
 # ---- 7. DruidMacros (this repo: macros + keybinds; never an older pinned zip) ----
 $dm = Join-Path $ao 'DruidMacros'
