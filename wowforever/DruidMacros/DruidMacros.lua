@@ -1,4 +1,4 @@
--- DruidMacros 5.14: 드루이드 한글 매크로 자동 생성 + 단축바 자동 배치
+-- DruidMacros 5.15: 드루이드 한글 매크로 자동 생성 + 단축바 자동 배치 (5.15: 탈것을 지우지 않고, 없으면 보이는 칸에 자동 배치)
 local TAG = "|cffff7d0a[드루이드 매크로]|r "
 local function P(msg) print(TAG .. msg) end
 
@@ -226,11 +226,120 @@ local function MakeMacros()
   return ok_n, fail
 end
 
+-- 5.15: 탈것(마운트)·장비 세트·갈래 메뉴처럼 '주문·아이템·매크로'가 아닌 칸은 DruidMacros가 지우지 않는다(Backup도 못 담는 종류).
+-- 탈것은 어떤 칸에 둔 적이 있으면 기억해 뒀다가(DruidMacrosDB.mounts), 보이는 칸에 없을 때 PlaceExtras가 다시 넣는다(귀환석과 같은 규칙).
+local function MountIDOf(t, id, sub)
+  if not t or id == nil then return nil end
+  if t == "summonmount" then return id end
+  if (t == "companion" and sub == "MOUNT") or t == "spell" then
+    local J = C_MountJournal
+    if J and J.GetMountFromSpell then
+      local ok, mid = pcall(J.GetMountFromSpell, id)
+      if ok and mid then return mid end
+    end
+  end
+  return nil
+end
+local function ActionMount(slot)
+  local ok, t, id, sub = pcall(GetActionInfo, slot)
+  if not ok then return nil end
+  return MountIDOf(t, id, sub)
+end
+-- 지우거나 덮어쓰지 않을 칸: 탈것, 그리고 주문·아이템·매크로가 아닌 모든 것
+local function Protected(slot)
+  local ok, t, id, sub = pcall(GetActionInfo, slot)
+  if not ok or not t then return false end
+  if t == "item" or t == "macro" then return false end
+  if t == "spell" then return MountIDOf(t, id, sub) ~= nil end
+  return true
+end
+local function RememberMounts()
+  DruidMacrosDB = DruidMacrosDB or {}
+  local m = DruidMacrosDB.mounts or {}
+  for slot = 1, 120 do
+    local mid = ActionMount(slot)
+    if mid then m[mid] = true end
+  end
+  DruidMacrosDB.mounts = m
+end
+local function MountInfo(mid)
+  local J = C_MountJournal
+  if not (J and J.GetMountInfoByID) then return nil end
+  local ok, name, _, _, _, _, _, fav, fs, faction, hide, collected = pcall(J.GetMountInfoByID, mid)
+  if not ok or not name then return nil end
+  return {fav = fav, fs = fs, faction = faction, hide = hide, collected = collected}
+end
+-- 넣을 탈것: 기억해 둔 것(배웠을 때만). 없으면 즐겨찾기, 그것도 없으면 배운 첫 탈것 하나(40레벨 이상).
+local function WantMounts()
+  local out = {}
+  local mem = DruidMacrosDB and DruidMacrosDB.mounts
+  if mem then
+    local ids = {}
+    for mid in pairs(mem) do ids[#ids+1] = mid end
+    table.sort(ids)
+    for _, mid in ipairs(ids) do
+      local i = MountInfo(mid)
+      if i and i.collected and not i.hide then out[#out+1] = mid end
+    end
+  end
+  if #out > 0 then return out end
+  local J = C_MountJournal
+  if not (J and J.GetMountIDs) or (UnitLevel("player") or 0) < 40 then return out end
+  local ok, ids = pcall(J.GetMountIDs)
+  if not ok or type(ids) ~= "table" then return out end
+  local me = UnitFactionGroup and UnitFactionGroup("player")
+  local want = (me == "Horde" and 0) or (me == "Alliance" and 1) or nil
+  local first
+  for _, mid in ipairs(ids) do
+    local i = MountInfo(mid)
+    if i and i.collected and not i.hide and not (i.fs and want and i.faction ~= nil and i.faction ~= want) then
+      if i.fav then return {mid} end
+      first = first or mid
+    end
+  end
+  if first then out[1] = first end
+  return out
+end
+local function PickupMount(mid)
+  ClearCursor()
+  local J = C_MountJournal
+  if J and J.GetNumDisplayedMounts and J.GetDisplayedMountID and J.Pickup then
+    local function find()
+      for i = 1, (J.GetNumDisplayedMounts() or 0) do
+        local ok, id = pcall(J.GetDisplayedMountID, i)
+        if ok and id == mid then return i end
+      end
+    end
+    local i = find()
+    if not i then -- 검색어·필터 때문에 목록에서 빠져 있으면 한 번 풀고 다시 찾는다
+      pcall(function()
+        if J.SetDefaultFilters then J.SetDefaultFilters() end
+        if J.SetSearch then J.SetSearch("") end
+      end)
+      i = find()
+    end
+    if i then pcall(J.Pickup, i) end
+  end
+  if not GetCursorInfo() and PickupCompanion and GetNumCompanions and GetCompanionInfo and C_MountJournal and C_MountJournal.GetMountInfoByID then
+    pcall(function()
+      local _, sid = C_MountJournal.GetMountInfoByID(mid)
+      for i = 1, GetNumCompanions("MOUNT") do
+        local _, _, spellID = GetCompanionInfo("MOUNT", i)
+        if spellID == sid then PickupCompanion("MOUNT", i); return end
+      end
+    end)
+  end
+  return GetCursorInfo() ~= nil
+end
+
 local function Backup()
   local b = {}
   for slot = 1, 120 do
-    local t, id = GetActionInfo(slot)
-    if t == "spell" or t == "item" then
+    local t, id, sub = GetActionInfo(slot)
+    local mid = MountIDOf(t, id, sub)
+    if mid then
+      b[slot] = {"mount", mid}
+    elseif t == "spell" or t == "item" then
       b[slot] = {t, id}
     elseif t == "macro" and id then
       local mn = GetMacroInfo(id)
@@ -242,7 +351,7 @@ end
 
 local function ClearAll()
   for slot = 1, 120 do
-    if HasAction(slot) then PickupAction(slot); ClearCursor() end
+    if HasAction(slot) and not Protected(slot) then PickupAction(slot); ClearCursor() end
   end
 end
 
@@ -305,7 +414,7 @@ local function PlaceSpell(slot, id)
     return
   end
   if not Known(id) then
-    if HasAction(slot) then PickupAction(slot); ClearCursor() end
+    if HasAction(slot) and not Protected(slot) then PickupAction(slot); ClearCursor() end
     return
   end
   local name = N(id, nil)
@@ -332,7 +441,8 @@ local function Restore()
     local fn
     if a[1] == "spell" then fn = (C_Spell and C_Spell.PickupSpell) or PickupSpell
     elseif a[1] == "item" then fn = (C_Item and C_Item.PickupItem) or PickupItem
-    elseif a[1] == "macro" then fn = PickupMacro end
+    elseif a[1] == "macro" then fn = PickupMacro
+    elseif a[1] == "mount" then fn = PickupMount end
     if fn then pcall(fn, a[2]) end
     if GetCursorInfo() then PlaceAction(slot) end
     ClearCursor()
@@ -368,7 +478,7 @@ local function BindKeys(force)
 end
 
 
--- 바에 없는 배운 스킬 전부(매크로에 든 것도)·귀환석을 위쪽 빈 칸(61~72, 49~60, 그다음 오른쪽 바 25~48)에 채운다. 단축키는 건드리지 않는다.
+-- 바에 없는 배운 스킬 전부(매크로에 든 것도)·귀환석·탈것을 위쪽 빈 칸(61~72, 49~60, 그다음 오른쪽 바 25~48)에 채운다. 단축키는 건드리지 않는다.
 local HEARTH = 6948
 local EXTRA_SLOTS = {61,62,63,64,65,66,67,68,69,70,71,72,49,50,51,52,53,54,55,56,57,58,59,60,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48}
 local SKIP_EXTRA = {[6603]=true} -- 자동 공격
@@ -392,14 +502,16 @@ local function PlaceExtras()
   -- 버전이 바뀌면 위쪽 두 줄(61~72, 49~60)을 비우고 처음부터 중복 없이 다시 채운다
   if DruidMacrosDB.extrav ~= EXV then
     for _, slot in ipairs(EXTRA_SLOTS) do
-      if slot >= 49 and HasAction(slot) then PickupAction(slot); ClearCursor() end
+      if slot >= 49 and HasAction(slot) and not Protected(slot) then PickupAction(slot); ClearCursor() end
     end
     DruidMacrosDB.extrav = EXV
   end
   -- 칸에 든 것의 키(주문은 이름, 매크로·아이템은 번호)
   local function ActKey(slot)
-    local ok, t, id = pcall(GetActionInfo, slot)
+    local ok, t, id, sub = pcall(GetActionInfo, slot)
     if not ok or not id then return nil end
+    local mid = MountIDOf(t, id, sub)
+    if mid then return "mount:"..mid end
     if t == "spell" then return N(id, nil)
     elseif t == "item" then return "item:"..id
     elseif t == "macro" then return "macro:"..id end
@@ -431,6 +543,10 @@ local function PlaceExtras()
   local hasHearth = 0
   pcall(function() hasHearth = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(HEARTH)) or (GetItemCount and GetItemCount(HEARTH)) or 0 end)
   if hasHearth > 0 and not have["item:"..HEARTH] then want[#want+1] = {"item", HEARTH} end
+  -- 5.15: 탈것도 귀환석처럼 보이는 칸에 없으면 넣는다(기억해 둔 탈것, 없으면 즐겨찾기·배운 첫 탈것)
+  for _, mid in ipairs(WantMounts()) do
+    if not have["mount:"..mid] then have["mount:"..mid] = true; want[#want+1] = {"mount", mid} end
+  end
   for _, mn in ipairs({"DM 섬광곰", "DM 위상"}) do
     local mi = GetMacroIndexByName(mn)
     if mi and mi > 0 and not have["macro:"..mi] then have["macro:"..mi] = true; want[#want+1] = {"macro", mi} end
@@ -477,6 +593,7 @@ local function PlaceExtras()
       ClearCursor()
       pcall(function()
         if w[1] == "macro" then PickupMacro(w[2])
+        elseif w[1] == "mount" then PickupMount(w[2])
         elseif w[1] == "item" then ((C_Item and C_Item.PickupItem) or PickupItem)(w[2])
         else
           local j = w[3] or BookSlot(w[2])
@@ -488,7 +605,7 @@ local function PlaceExtras()
       ClearCursor()
     end
   end
-  if added > 0 then P("바에 없던 스킬·귀환석 "..added.."개를 위쪽 빈 칸에 넣었어요.") end
+  if added > 0 then P("바에 없던 스킬·귀환석·탈것 "..added.."개를 위쪽 빈 칸에 넣었어요.") end
   if wi <= #want then P("빈 칸이 모자라 "..(#want - wi + 1).."개를 못 넣었어요.") end
 end
 
@@ -587,6 +704,7 @@ local function Run(mode)
     pending = mode; P("전투가 끝나면 바로 이어서 할게요."); return
   end
   if mode == "restore" then Restore(); return end
+  pcall(RememberMounts) -- 5.15: 바꾸기 전에 지금 바에 둔 탈것을 기억해 둔다
   local ok_n, fail = MakeMacros()
   FixBar()
   if mode == "setup" then
@@ -604,7 +722,7 @@ local function Run(mode)
 end
 
 local f = CreateFrame("Frame")
-for _, ev in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED","PLAYER_LEVEL_UP","LEARNED_SPELL_IN_SKILL_LINE","LEARNED_SPELL_IN_TAB"}) do
+for _, ev in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED","PLAYER_LEVEL_UP","LEARNED_SPELL_IN_SKILL_LINE","LEARNED_SPELL_IN_TAB","NEW_MOUNT_ADDED"}) do
   pcall(f.RegisterEvent, f, ev)
 end
 f:SetScript("OnEvent", function(self, ev)
@@ -619,6 +737,10 @@ f:SetScript("OnEvent", function(self, ev)
       -- 5.5: Lua 오류 팝업 끄기(사용자 요청). 다른 애드온의 일회성 오류가 화면을 가리지 않게 한다. 다시 보려면 /console scriptErrors 1
       pcall(function() if C_CVar and C_CVar.SetCVar then C_CVar.SetCVar("scriptErrors", "0") elseif SetCVar then SetCVar("scriptErrors", "0") end end)
       Run(DruidMacrosDB.placed and "refresh" or "setup")
+      -- 5.15: 탈것 목록은 접속 직후엔 늦게 오는 수가 있어, 조금 뒤에 한 번 더 빠진 것만 채운다(중복 없음)
+      C_Timer.After(10, function()
+        if IsDruid() and DruidMacrosDB.placed and not InCombatLockdown() then pcall(PlaceExtras) end
+      end)
     end)
   elseif ev == "PLAYER_REGEN_ENABLED" then
     if pending then local m = pending; pending = nil; Run(m) end
@@ -629,6 +751,11 @@ f:SetScript("OnEvent", function(self, ev)
     end
   end
 end)
+
+-- 5.15: 로그아웃 때 바에 둔 탈것을 기억해 둔다(나중에 칸이 지워져도 다시 넣을 수 있게)
+local lf = CreateFrame("Frame")
+pcall(lf.RegisterEvent, lf, "PLAYER_LOGOUT")
+lf:SetScript("OnEvent", function() if IsDruid() then pcall(RememberMounts) end end)
 
 SLASH_DRUIDMACROS1 = "/dmacro"
 SlashCmdList.DRUIDMACROS = function(msg)
