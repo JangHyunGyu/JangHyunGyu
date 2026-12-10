@@ -17,6 +17,8 @@
 # 2026-12-10: ForeverLayerHop is removed for good (LayerSwap is the layer addon; FLH was a second
 # nameplate-CVar writer that errored in combat). It is in $skip, so a rerun deletes it from AddOns
 # (a copy stays in staging\removed_addons). DruidMacros 5.16 is required (combat-safe bars).
+# 2026-12-10: Polestar 0.4.5 added Polestar_trTR (Turkish). Only koKR is kept; trTR is in $skip with the other language packs.
+# Polestar_Language, Polestar_GroundTrail and Polestar_GroupFinder are real modules and are installed (off by default in-game).
 & {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -98,7 +100,7 @@ $zipList += Get-GitHub 'zakarulcodes/ClearHorizons' 'ClearHorizons-*.zip'
 $zipList += Get-Curse 1745976 'Iris'
 
 # ---- 3. extract and copy (never QuestieTrace, retail GatherMate2 storage, movement speed addons) ----
-$skip = '^(ForeverLayerHop|QuestieTrace|GatherMate2Storage_.*|MovementSpeed|WidgetTools|WidgetToolbox.*|DruidResources|DenoNameplate|TheForeverEra|Baganator|Syndicator|Polestar_(deDE|esES|esMX|frFR|ptBR|ruRU|zhCN|zhTW))$'
+$skip = '^(ForeverLayerHop|QuestieTrace|GatherMate2Storage_.*|MovementSpeed|WidgetTools|WidgetToolbox.*|DruidResources|DenoNameplate|TheForeverEra|Baganator|Syndicator|Polestar_(deDE|esES|esMX|frFR|ptBR|ruRU|trTR|zhCN|zhTW))$'
 if (-not $useTugs) { $skip = $skip.Replace('^(', '^(Guidelime|GuideLime_TUGs_Forever|') }
 foreach ($zip in $zipList) {
   $dir = Join-Path $ext ([IO.Path]::GetFileNameWithoutExtension($zip))
