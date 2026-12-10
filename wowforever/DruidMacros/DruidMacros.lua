@@ -1,14 +1,20 @@
--- DruidMacros 5.15: 드루이드 한글 매크로 자동 생성 + 단축바 자동 배치 (5.15: 탈것을 지우지 않고, 없으면 보이는 칸에 자동 배치)
+-- DruidMacros 5.16: 드루이드 한글 매크로 자동 생성 + 단축바 자동 배치 (5.16: 전투 중 단축바가 사라지던 UI 오염 수정. SetActionBarToggles/MultiActionBar_Update 호출 삭제, 보호 함수는 전투 밖에서만)
 local TAG = "|cffff7d0a[드루이드 매크로]|r "
 local function P(msg) print(TAG .. msg) end
+-- 5.16: 전투 중에는 보호된 함수(바인딩, 매크로, 단축바 배치)를 절대 부르지 않는다. 모든 보호 작업 함수는 맨 앞에서 이걸 확인한다.
+local function InCombat() return InCombatLockdown and InCombatLockdown() end
 
 -- 5.5: 새 PC 첫 접속 직후에는 GetCurrentBindingSet()이 1·2가 아닌 값을 돌려줘 SaveBindings가 오류를 냈다
 -- ("Usage: SaveBindings(1|2)"). 값이 정상일 때만 저장하고, 아니면 잠시 뒤 다시 시도한다(최대 5번).
 local function SaveB(try)
   if not (SaveBindings and GetCurrentBindingSet) then return end
+  try = (try or 0) + 1
+  if InCombat() then -- 5.16: SaveBindings는 전투 중 보호됨. 전투가 끝난 뒤 다시 시도
+    if try <= 60 and C_Timer and C_Timer.After then C_Timer.After(5, function() SaveB(try) end) end
+    return
+  end
   local s = GetCurrentBindingSet()
   if s == 1 or s == 2 then pcall(SaveBindings, s); return end
-  try = (try or 0) + 1
   if try <= 5 and C_Timer and C_Timer.After then C_Timer.After(5, function() SaveB(try) end) end
 end
 
@@ -133,7 +139,7 @@ local function BuildList()
 end
 
 -- 배운 주문 목록을 저장(매크로 맞춤용)
-local CHECK = {8998,5209,5225,740,1328618,1328617,1259799,2912,2908,20580,437138,1238122,414924,1082,1822,22568,1079,6807,779,99,8921,5176,770,6795,5211,9005,6785,5221,5487,9634,768,783,1066,5215,1850,339,2637,774,8936,5185,1126,467,2782,2893,8946,20484,22812,5229,22842,16689,16857,16979,5570,24858,29166,18960,1322605,407995,1238069,1238070}
+local CHECK = {8998,5209,5225,740,1328618,1328617,1259799,2912,2908,20580,437138,1238122,414924,1082,1822,22568,1079,6807,779,99,8921,5176,770,6795,5211,9005,6785,5221,5487,9634,768,783,1066,5215,1850,339,2637,774,8936,5185,1126,467,2782,2893,8946,20484,22812,5229,22842,16689,16857,16979,5570,24858,29166,18960,1322605,407995,1238069,1238070,414644}
 local function DumpSpells()
   local t, k = {}, {}
   pcall(function()
@@ -171,6 +177,7 @@ local SLOT_BIND = {"1","2","3","4","5","T","G","Z",false,false,"X","V"}
 local FAR_KEYS = {"6","7","8","9","0","-","="}
 local OLD_KEYS = {"C"} -- 5.8~5.10 C=칸8. 비움 (G는 5.13부터 칸 7이라 여기서 뺌)
 local function BindSlotKeys()
+  if InCombat() then return false end -- 5.16
   local changed = false
   local function act(k)
     local a = GetBindingAction(k)
@@ -207,6 +214,7 @@ end
 local function IsDruid() local _, c = UnitClass("player"); return c == "DRUID" end
 
 local function MakeMacros()
+  if InCombat() then return 0, 0 end -- 5.16
   for _, n in ipairs(OLD) do
     local i = GetMacroIndexByName(n); if i and i > 0 then pcall(DeleteMacro, i) end
   end
@@ -350,6 +358,7 @@ local function Backup()
 end
 
 local function ClearAll()
+  if InCombat() then return end -- 5.16
   for slot = 1, 120 do
     if HasAction(slot) and not Protected(slot) then PickupAction(slot); ClearCursor() end
   end
@@ -358,6 +367,7 @@ end
 -- 5.8: 모든 폼 바에 같은 칸으로 놓는 매크로(칸 번호 → 이름). 1~5·8은 폼마다 달라서 아래 SPELLBARS가 맡는다.
 local COMMON = {[6]="DM 치유", [10]="DM 버프", [11]="DM 해제", [12]="DM 부활"}
 local function PlaceAll()
+  if InCombat() then return end -- 5.16
   for slot, name in pairs(COMMON) do
     local idx = GetMacroIndexByName(name)
     if idx and idx > 0 then
@@ -393,6 +403,7 @@ local function BookSlot(name)
   return best, bestID
 end
 local function PlaceSpell(slot, id)
+  if InCombat() then return end -- 5.16
   if type(id) == "table" then -- 앞에서부터 배운 첫 주문
     local pick = id[#id]
     for _, x in ipairs(id) do
@@ -428,12 +439,14 @@ local function PlaceSpell(slot, id)
   ClearCursor()
 end
 local function PlaceSpells()
+  if InCombat() then return end -- 5.16
   for _, bar in ipairs(SPELLBARS) do
     for i, id in pairs(bar[2]) do PlaceSpell(bar[1] + i, id) end
   end
 end
 
 local function Restore()
+  if InCombat() then P("전투 중에는 못 해요. 전투가 끝난 뒤에 다시 입력하세요."); return end -- 5.16
   local b = DruidMacrosDB and DruidMacrosDB.backup
   if not b then P("저장해 둔 원래 배치가 없어요."); return end
   ClearAll()
@@ -452,6 +465,7 @@ end
 
 local BINDV = 11 -- 5.13: 표범·숨기 G(칸 7) 힘의 전환. 5.14: 같은 G에 곰 원시의 이빨 배치(키 변경 없음, BINDV 유지). 10=5.11 Q 항상 표범, Shift+Q 수영=바다표범/아니면 여행, Z=전투, Ctrl+Z 버프
 local function BindKeys(force)
+  if InCombat() then return end -- 5.16
   -- 4.3: 지도는 ` 키(사용자 요청). M도 그대로 둔다
   if GetBindingAction("`") ~= "TOGGLEWORLDMAP" then
     SetBinding("`", "TOGGLEWORLDMAP")
@@ -459,7 +473,7 @@ local function BindKeys(force)
   end
   -- 5.0/5.7: Shift+키는 와우 기본이 단축바 페이지 넘기기인 경우가 있어, 같은 칸 버튼에 묶는다. 6~0, -, = 는 끊고 T/G/Z/X/V로 옮긴다.
   if BindSlotKeys() then SaveB() end
-  if GetActionBarPage and ChangeActionBarPage and GetActionBarPage() ~= 1 then ChangeActionBarPage(1) end
+  if not InCombat() and GetActionBarPage and ChangeActionBarPage and GetActionBarPage() ~= 1 then ChangeActionBarPage(1) end
   if DruidMacrosDB.bindv == BINDV and not force then return end
   for _, m in ipairs(BuildList()) do
     if m[3] then for _, key in ipairs(m[3]) do SetBindingMacro(key, m[1]) end end
@@ -495,8 +509,9 @@ local function Visible(slot)
   end
   return false
 end
+local shortWarned
 local function PlaceExtras()
-  if InCombatLockdown() then return end
+  if InCombat() then return end
   DruidMacrosDB = DruidMacrosDB or {}
   local EXV = 2
   -- 버전이 바뀌면 위쪽 두 줄(61~72, 49~60)을 비우고 처음부터 중복 없이 다시 채운다
@@ -572,19 +587,16 @@ local function PlaceExtras()
     end
   end
   -- 주문책 읽기가 막혀도 빠지지 않게: 드루이드 주문 목록으로 한 번 더
-  local ALL = {1328618,1328617,1259799,20580,437138,5176,8921,2912,774,8936,5185,1126,467,339,770,2637,16689,1066,768,5487,9634,783,6807,6795,99,779,5211,5229,22842,16979,1082,1822,1079,22568,5221,6785,9005,5215,1850,5217,8998,2782,2893,8946,20484,50769,18960,29166,22812,24858,5570,2908,5225,16914,740,17116,5209,1322605,407995,1238069,1238070}
+  local ALL = {1328618,1328617,1259799,20580,437138,5176,8921,2912,774,8936,5185,1126,467,339,770,2637,16689,1066,768,5487,9634,783,6807,6795,99,779,5211,5229,22842,16979,1082,1822,1079,22568,5221,6785,9005,5215,1850,5217,8998,2782,2893,8946,20484,50769,18960,29166,22812,24858,5570,2908,5225,16914,740,17116,5209,1322605,407995,1238069,1238070,414644}
   for _, id in ipairs(ALL) do
     pcall(function() if Known(id) then addSpell(N(id, nil), nil) end end)
   end
   -- 두 줄로 모자라면 오른쪽 세로 바(25~36)를 켠다
   local free = 0
   for _, slot in ipairs(EXTRA_SLOTS) do if not HasAction(slot) and Visible(slot) then free = free + 1 end end
-  if #want > free then
-    pcall(function()
-      if SetActionBarToggles then SetActionBarToggles(1, 1, 1, 0, 0) end
-      if MultiActionBar_Update then MultiActionBar_Update() end
-    end)
-  end
+  -- 5.16: 예전에는 모자라면 여기서 SetActionBarToggles()/MultiActionBar_Update()를 불렀다. 이 두 함수를 애드온이 부르면
+  -- 단축바(주바·2·3번바)의 snappedToFrame/showAllButtons 값이 '오염'돼, 전투 중 블리자드 코드가 바를 다시 그릴 때
+  -- "DruidMacros가 차단되었습니다"가 뜨고 바가 사라졌다. 애드온은 더 이상 바를 켜고 끄지 않는다(설정 > 단축바에서 직접 켠다).
   local wi, added = 1, 0
   for _, slot in ipairs(EXTRA_SLOTS) do
     if wi > #want then break end
@@ -606,7 +618,10 @@ local function PlaceExtras()
     end
   end
   if added > 0 then P("바에 없던 스킬·귀환석·탈것 "..added.."개를 위쪽 빈 칸에 넣었어요.") end
-  if wi <= #want then P("빈 칸이 모자라 "..(#want - wi + 1).."개를 못 넣었어요.") end
+  if wi <= #want and not shortWarned then
+    shortWarned = true
+    P("빈 칸이 모자라 "..(#want - wi + 1).."개를 못 넣었어요. ESC > 설정 > 단축바에서 추가 단축바(2~5)를 모두 켜 주세요(애드온이 직접 켜면 전투 중 UI가 깨져서 안 해요).")
+  end
 end
 
 -- 5.4/5.12 바 수정: Q·E로 폼을 풀고 바로 다시 변신하면(이동 불가·감속 풀기) 포에버가
@@ -697,14 +712,24 @@ local function FixBar()
   if pcall(RegisterStateDriver, fixHdr, "dmfix", cond) then fixCond = cond end
 end
 
+-- 5.16: 전투 중에 온 요청은 모아 두었다가(pending) 전투가 끝난 뒤 한 번만 실행한다.
+-- 같은 요청이 여러 번 오면 가장 센 것 하나만 남긴다(refresh < setup < restore).
 local pending
+local RANK = {refresh = 1, setup = 2, restore = 3}
+local function Queue(mode)
+  if not pending or (RANK[mode] or 0) > (RANK[pending] or 0) then pending = mode end
+end
 local function Run(mode)
   if not IsDruid() then P("드루이드 캐릭터에서만 작동해요."); return end
-  if InCombatLockdown() then
-    pending = mode; P("전투가 끝나면 바로 이어서 할게요."); return
+  if InCombat() then
+    Queue(mode)
+    if mode ~= "refresh" then P("전투가 끝나면 바로 이어서 할게요.") end
+    return
   end
   if mode == "restore" then Restore(); return end
+  DruidMacrosDB = DruidMacrosDB or {}
   pcall(RememberMounts) -- 5.15: 바꾸기 전에 지금 바에 둔 탈것을 기억해 둔다
+  pcall(DumpSpells)     -- 5.16: 새로 배운 주문을 저장해 둔다(접속 때만 저장하던 것을 갱신 때도)
   local ok_n, fail = MakeMacros()
   FixBar()
   if mode == "setup" then
@@ -719,6 +744,23 @@ local function Run(mode)
     PlaceExtras()
     if fail > 0 then P("매크로 "..fail.."개를 못 만들었어요. 캐릭터 전용 매크로 칸이 꽉 찼을 수 있어요.") end
   end
+end
+
+-- 5.16: 주문을 여러 개 배우면 이벤트가 연달아 오므로 한 번만 돌게 묶는다. 전투 중이면 Run이 알아서 뒤로 미룬다.
+local refreshWait
+local function ScheduleRefresh(delay)
+  if refreshWait or not (C_Timer and C_Timer.After) then return end
+  refreshWait = true
+  C_Timer.After(delay or 1.5, function()
+    refreshWait = false
+    if IsDruid() and DruidMacrosDB and DruidMacrosDB.placed then Run("refresh") end
+  end)
+end
+local function DrainPending()
+  if not pending then return end
+  if InCombat() then return end -- 다음 PLAYER_REGEN_ENABLED에서 다시 온다
+  local m = pending; pending = nil
+  Run(m)
 end
 
 local f = CreateFrame("Frame")
@@ -739,16 +781,15 @@ f:SetScript("OnEvent", function(self, ev)
       Run(DruidMacrosDB.placed and "refresh" or "setup")
       -- 5.15: 탈것 목록은 접속 직후엔 늦게 오는 수가 있어, 조금 뒤에 한 번 더 빠진 것만 채운다(중복 없음)
       C_Timer.After(10, function()
-        if IsDruid() and DruidMacrosDB.placed and not InCombatLockdown() then pcall(PlaceExtras) end
+        if IsDruid() and DruidMacrosDB.placed and not InCombat() then pcall(PlaceExtras) end
       end)
     end)
   elseif ev == "PLAYER_REGEN_ENABLED" then
-    if pending then local m = pending; pending = nil; Run(m) end
+    -- 5.16: 전투가 막 끝난 순간에는 블리자드 쪽 바 갱신이 아직 도는 중이라, 1초 쉬었다가 모아 둔 일을 한다
+    if pending and C_Timer and C_Timer.After then C_Timer.After(1, DrainPending) end
   else
-    -- 새 기술(광포한 곰, 독 해제 등)을 배우면 매크로 내용만 갱신
-    if ev ~= "PLAYER_REGEN_ENABLED" then
-      C_Timer.After(1, function() if IsDruid() and DruidMacrosDB.placed then Run("refresh") end end)
-    end
+    -- 새 기술(광포한 곰, 독 해제, 암습 등)을 배우면 매크로·빈 칸 배치를 갱신
+    ScheduleRefresh(1.5)
   end
 end)
 
@@ -810,7 +851,7 @@ hb:SetScript("OnClick", HerbToggle)
 local hbf = CreateFrame("Frame")
 hbf:RegisterEvent("PLAYER_LOGIN")
 hbf:SetScript("OnEvent", function()
-  if InCombatLockdown() then return end
+  if InCombat() then return end
   for _, key in ipairs({"SHIFT-M", "ALT-M"}) do
     local a = GetBindingAction(key)
     if a == "CLICK DMHerbToggleButton:LeftButton" then return end

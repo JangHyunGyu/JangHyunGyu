@@ -14,6 +14,9 @@
 # TheForeverEra (UI overlapped GodJohnson). Also do not install
 # MovementSpeed/WidgetTools, ElvUI/Bartender4/Dominos (bar conflict), or
 # ComboPointsForever/ForeverComboBar.
+# 2026-12-10: ForeverLayerHop is removed for good (LayerSwap is the layer addon; FLH was a second
+# nameplate-CVar writer that errored in combat). It is in $skip, so a rerun deletes it from AddOns
+# (a copy stays in staging\removed_addons). DruidMacros 5.16 is required (combat-safe bars).
 & {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -90,13 +93,12 @@ $zipList += Get-Curse 1707376 'GodJohnson'
 if ($useTugs) { $zipList += Get-Curse 335816 'GuideLime_TUGs_Forever' }
 $zipList += Get-Curse 261459 'FasterLoot'
 $zipList += Get-Curse 1710286 'LayerSwap'
-$zipList += Get-Curse 1716822 'ForeverLayerHop'
 $zipList += Get-Curse 1724751 'ForeverVisibility'
 $zipList += Get-GitHub 'zakarulcodes/ClearHorizons' 'ClearHorizons-*.zip'
 $zipList += Get-Curse 1745976 'Iris'
 
 # ---- 3. extract and copy (never QuestieTrace, retail GatherMate2 storage, movement speed addons) ----
-$skip = '^(QuestieTrace|GatherMate2Storage_.*|MovementSpeed|WidgetTools|WidgetToolbox.*|DruidResources|DenoNameplate|TheForeverEra|Baganator|Syndicator|Polestar_(deDE|esES|esMX|frFR|ptBR|ruRU|zhCN|zhTW))$'
+$skip = '^(ForeverLayerHop|QuestieTrace|GatherMate2Storage_.*|MovementSpeed|WidgetTools|WidgetToolbox.*|DruidResources|DenoNameplate|TheForeverEra|Baganator|Syndicator|Polestar_(deDE|esES|esMX|frFR|ptBR|ruRU|zhCN|zhTW))$'
 if (-not $useTugs) { $skip = $skip.Replace('^(', '^(Guidelime|GuideLime_TUGs_Forever|') }
 foreach ($zip in $zipList) {
   $dir = Join-Path $ext ([IO.Path]::GetFileNameWithoutExtension($zip))
@@ -147,21 +149,7 @@ if ($txt -notmatch 'koKR font fix') {
   } else { Say 'WARNING: Guidelime patch anchor not found (MW.getFontPath changed upstream)' }
 }
 
-# ---- 6. ForeverLayerHop slider patch (only where upstream has no OnValueChanged line) ----
-foreach ($file in (Get-ChildItem (Join-Path $ao 'ForeverLayerHop') -Filter *.lua -ErrorAction SilentlyContinue)) {
-  $lines = [IO.File]::ReadAllLines($file.FullName, $utf8)
-  $res = New-Object System.Collections.Generic.List[string]
-  $added = 0
-  for ($i = 0; $i -lt $lines.Length; $i++) {
-    $res.Add($lines[$i])
-    $m = [regex]::Match($lines[$i], '(\w+)\s*=\s*CreateFrame\("Slider".*UIPanelScrollBarTemplate')
-    if ($m.Success -and ($i + 1 -ge $lines.Length -or $lines[$i + 1] -notmatch 'OnValueChanged')) {
-      $res.Add($m.Groups[1].Value + ':SetScript("OnValueChanged", nil)')
-      $added++
-    }
-  }
-  if ($added -gt 0) { [IO.File]::WriteAllLines($file.FullName, $res, $utf8); Say ('ForeverLayerHop patched: ' + $file.Name + ' x' + $added) }
-}
+# ---- 6. (retired 2026-12-10) ForeverLayerHop slider patch: ForeverLayerHop is no longer installed (LayerSwap only), see $skip above ----
 
 # ---- 6b. ForeverVisibility: leave weatherDensity to ClearHorizons ----
 $fvStore = Join-Path $ao 'ForeverVisibility\Store.lua'
@@ -208,9 +196,9 @@ $ver = (Select-String -Path (Join-Path $dm 'DruidMacros.toc') -Pattern '^## Vers
 $luaMd5 = (Get-FileHash (Join-Path $dm 'DruidMacros.lua') -Algorithm MD5).Hash.ToLower()
 $tocMd5 = (Get-FileHash (Join-Path $dm 'DruidMacros.toc') -Algorithm MD5).Hash.ToLower()
 Say ('DruidMacros ' + $ver + '  lua=' + $luaMd5 + '  toc=' + $tocMd5)
-$need = [version]'5.12'
+$need = [version]'5.16'
 $got = $null; [void][version]::TryParse($ver, [ref]$got)
-if (-not $got -or $got -lt $need) { throw ('DruidMacros in this repo is ' + $ver + ', need 5.12 or newer') }
+if (-not $got -or $got -lt $need) { throw ('DruidMacros in this repo is ' + $ver + ', need 5.16 or newer') }
 
 # ---- 8. TUGs solo guides: drop dungeon / instance quests everywhere, elite quests in guides from level 20,
 #         quests that need a removed quest first, and the dungeon-only instruction lines ----
