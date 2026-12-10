@@ -18,7 +18,9 @@
 # nameplate-CVar writer that errored in combat). It is in $skip, so a rerun deletes it from AddOns
 # (a copy stays in staging\removed_addons). DruidMacros 5.16 is required (combat-safe bars).
 # 2026-12-10: Polestar 0.4.5 added Polestar_trTR (Turkish). Only koKR is kept; trTR is in $skip with the other language packs.
-# Polestar_Language, Polestar_GroundTrail and Polestar_GroupFinder are real modules and are installed (off by default in-game).
+# Polestar_Language, Polestar_GroundTrail and Polestar_GroupFinder are real modules and are installed (Polestar's own default is off in-game).
+# 2026-12-10: the user asked for the Polestar ground trail (/polestar trail) ON by default. Step 6d patches
+# Polestar\Nav\WorldTrail.lua (W.DEFAULTS enabled = true) after every Polestar install, so an update does not turn it back off.
 & {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -189,6 +191,31 @@ if ((Test-Path $fvStore) -and (Test-Path (Join-Path $ao 'Iris'))) {
     } else { Say 'WARNING: ForeverVisibility IsManaged Iris anchor not found; picture-cvar overlap may remain' }
   } else { Say 'ForeverVisibility brightness/contrast/gamma already left to Iris' }
 } elseif (Test-Path $fvStore) { Say 'WARNING: Iris folder missing, brightness overlap patch skipped' }
+
+# ---- 6d. Polestar ground trail ON by default (2026-12-10, user request) ----
+# Polestar 0.4.5 ships W.DEFAULTS enabled = false in Polestar\Nav\WorldTrail.lua (setting nav.worldTrail,
+# account-wide PolestarDB.settings.nav.worldTrail; a value equal to the default is not stored).
+# Idempotent: does nothing when the default is already true. SavedVariables are not touched here: a stored
+# ["worldTrail"] = false would be the player turning it off in-game, and that choice is kept.
+$wt = Join-Path $ao 'Polestar\Nav\WorldTrail.lua'
+if (Test-Path $wt) {
+  $txt = [IO.File]::ReadAllText($wt, $utf8)
+  $nl = $lf; if ($txt.Contains($cr + $lf)) { $nl = $cr + $lf }
+  $off = 'W.DEFAULTS = {' + $nl + $tab + 'enabled = false,'
+  $on = 'W.DEFAULTS = {' + $nl + $tab + 'enabled = true,'
+  if ($txt.Contains('W.DEFAULTS = {' + $nl + $tab + '-- 2026-12-10 setup patch: ground trail ON by default (user request)') -or $txt.Contains($on)) {
+    Say 'Polestar ground trail default is already ON'
+  } elseif ($txt.Contains($off)) {
+    $bak = Join-Path $stage 'backup_Polestar_WorldTrail'
+    New-Item -ItemType Directory -Force $bak | Out-Null
+    Copy-Item $wt -Destination $bak -Force
+    $ins = 'W.DEFAULTS = {' + $nl + $tab + '-- 2026-12-10 setup patch: ground trail ON by default (user request)' + $nl + $tab + 'enabled = true,'
+    [IO.File]::WriteAllText($wt, $txt.Replace($off, $ins), $utf8)
+    Say 'Polestar ground trail set ON by default (WorldTrail.lua backup in staging\backup_Polestar_WorldTrail)'
+  } else {
+    Say 'WARNING: Polestar WorldTrail.lua W.DEFAULTS anchor not found (upstream changed); ground trail default not patched'
+  }
+} else { Say 'Polestar Nav\WorldTrail.lua not found; ground trail default patch skipped' }
 
 # ---- 7. DruidMacros (this repo: macros + keybinds; never an older pinned zip) ----
 $dm = Join-Path $ao 'DruidMacros'
