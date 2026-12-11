@@ -100,6 +100,9 @@ $zipList += Get-Curse 1710286 'LayerSwap'
 $zipList += Get-Curse 1724751 'ForeverVisibility'
 $zipList += Get-GitHub 'zakarulcodes/ClearHorizons' 'ClearHorizons-*.zip'
 $zipList += Get-Curse 1745976 'Iris'
+# 2026-12-11: Deathskip 0.4.33 (CurseForge 1809217, by Bellucci; folder name UnstuckSkipsForever). Shows on the world map
+# which graveyard/spirit healer you respawn at per subzone, plus an on-screen box. User-approved install (t874).
+$zipList += Get-Curse 1809217 'Deathskip'
 
 # ---- 3. extract and copy (never QuestieTrace, retail GatherMate2 storage, movement speed addons) ----
 $skip = '^(ForeverLayerHop|QuestieTrace|GatherMate2Storage_.*|MovementSpeed|WidgetTools|WidgetToolbox.*|DruidResources|DenoNameplate|TheForeverEra|Baganator|Syndicator|Polestar_(deDE|esES|esMX|frFR|ptBR|ruRU|trTR|zhCN|zhTW))$'

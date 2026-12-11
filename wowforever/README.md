@@ -10,6 +10,7 @@ irm https://raw.githubusercontent.com/JangHyunGyu/JangHyunGyu/main/wowforever/se
 - `DruidMacros`는 이 저장소 파일만 씁니다(현재 **5.16**). 매크로와 키 바인딩은 로그인 때 애드온이 적용합니다. 게임이 켜져 있으면 SavedVariables는 건드리지 않습니다.
 - ForeverVisibility의 Weather(weatherDensity)는 ClearHorizons와 겹치므로, 설치 때 Store.lua를 패치해 그 항목을 관리하지 않게 합니다. 게임을 끈 뒤 스크립트를 다시 실행하면 SavedVariables에도 반영합니다.
 - 레벨업 가이드는 Polestar입니다(2026-12-10 밤 기준 0.4.5.1, 언어 팩은 koKR만 설치). 같은 날 Questie 12.19.0 + QuestieDB 1.1.12, ShortestPathForever 1.57.0. 0.4.5의 새 기능 중 지면 길잡이(`/polestar trail`)는 사용자 요청으로 **기본 켜짐**입니다(setup.ps1 6d가 `Polestar\Nav\WorldTrail.lua`의 기본값을 패치). 파티 찾기는 Polestar 기본값대로 꺼진 채로 설치됩니다.
+- 2026-12-11: **Deathskip 0.4.33**(CurseForge 1809217, 폴더 이름 `UnstuckSkipsForever`) 추가. 세계 지도에서 세부 지역별로 죽었을 때 어느 무덤(영혼의 치유사)에서 부활하는지 보여 주고, 화면에 작은 안내 상자를 띄웁니다. 미니맵 버튼 왼쪽 클릭은 안내 상자 켜기/끄기, 오른쪽 클릭은 옵션입니다(`/usf`도 옵션).
 - 설치 금지: MovementSpeed / WidgetTools, ElvUI / Bartender4 / Dominos, Combo Points Forever / ForeverComboBar, QuestieTrace, DruidResources / Deno Nameplate / The Forever Era, 가방 UI 애드온(Baganator, Syndicator, Bagnon, AdiBags 등). 가방 애드온은 갓존슨의 퀘스트 아이템 표시를 가립니다.
 
 자세한 키 표·버전 이력은 `작업내역서_와우포에버_애드온.md` 4-7절(5.11 키 배치)을 보세요.
