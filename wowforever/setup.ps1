@@ -24,6 +24,8 @@
 # 2026-12-12: Polestar 0.4.5.2 made the gear/upgrade stat weights default to Dungeon. The user wants Questing, so step 9 writes
 # PolestarDB.settings.gear.mode.DRUID = "questing" (account SavedVariables, game closed only). GodJohnson 6.95 keeps the same
 # frontArrow / navigationArrowDisabled keys, so the step 9 arrow edit is unchanged (its auto-setup button resets them: re-run this script after using it).
+# 2026-12-12: the user turned on Polestar's "Hand guiding to Shortest Path Forever" (Settings > Integrations), so step 9 also writes
+# PolestarDB.settings.nav.spfHandoff = true (account SavedVariables, game closed only).
 & {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -285,7 +287,7 @@ if (Test-Path $al) {
 
 # ---- 9. SavedVariables (only with the game closed, only once the files exist) ----
 if ($running) {
-  Say 'The game is running: SavedVariables were not touched. Close the game and run this again for the GodJohnson arrow setting, the Polestar gear weights (Questing) and ForeverVisibility weatherDensity unmanage.'
+  Say 'The game is running: SavedVariables were not touched. Close the game and run this again for the GodJohnson arrow setting, the Polestar gear weights (Questing), the Polestar hand-off to Shortest Path Forever and ForeverVisibility weatherDensity unmanage.'
 } else {
   $svs = @(Get-ChildItem (Join-Path $wow 'WTF\Account') -Recurse -Filter 'GodJohnsonGoldBorder.lua' -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*SavedVariables' })
   if ($svs.Count -eq 0) { Say 'GodJohnson settings file does not exist yet. Log in once, close the game, then run this again.' }
@@ -323,6 +325,37 @@ if ($running) {
       Say 'Polestar gear stat weights set to Questing for Druid (backup in staging\sv_backup)'
     } else {
       Say 'WARNING: could not find the settings table in Polestar.lua; set Gear weights to Questing in the Polestar options'
+    }
+  }
+  # 2026-12-12 (2-21): Polestar "Hand guiding to Shortest Path Forever" (nav.spfHandoff, default off) ON, so routes are
+  # always planned by ShortestPathForever. While handed off, Polestar hides its own arrow, route lines, trail dots and
+  # ground trail (Nav.HandedOff), so only ShortestPathForever's route shows. Only the account file has ["settings"].
+  foreach ($sv in $pvs) {
+    $old = [IO.File]::ReadAllText($sv.FullName, $utf8)
+    if ($old -notmatch '(?m)^\["settings"\]\s*=\s*\{') { continue }
+    if ($old -match '\["spfHandoff"\]\s*=\s*true') { Say 'Polestar hand guiding to Shortest Path Forever already on'; continue }
+    $nlh = if ($old.Contains("`r`n")) { "`r`n" } else { $lf }
+    if ($old -match '\["spfHandoff"\]\s*=\s*false') {
+      $new = [regex]::Replace($old, '(\["spfHandoff"\]\s*=\s*)false', '${1}true', 1)
+    } else {
+      $si = $old.IndexOf("`n[`"settings`"] = {")
+      $ni = if ($si -ge 0) { $old.IndexOf("`n[`"nav`"] = {", $si) } else { -1 }
+      if ($ni -ge 0) {
+        $ins = $ni + "`n[`"nav`"] = {".Length
+        $new = $old.Substring(0, $ins) + $nlh + '["spfHandoff"] = true,' + $old.Substring($ins)
+      } else {
+        $rxn = New-Object System.Text.RegularExpressions.Regex('(?m)^(\["settings"\]\s*=\s*\{)')
+        $new = $rxn.Replace($old, ('$1' + $nlh + '["nav"] = { ["spfHandoff"] = true },'), 1)
+      }
+    }
+    if ($new -ne $old) {
+      $svb = Join-Path $stage 'sv_backup'
+      New-Item -ItemType Directory -Force $svb | Out-Null
+      if (-not (Test-Path (Join-Path $svb $sv.Name))) { Copy-Item $sv.FullName -Destination $svb -Force }
+      [IO.File]::WriteAllText($sv.FullName, $new, $utf8)
+      Say 'Polestar hand guiding to Shortest Path Forever turned on (backup in staging\sv_backup)'
+    } else {
+      Say 'WARNING: could not find the settings table in Polestar.lua; turn on Settings > Integrations > Hand guiding to Shortest Path Forever in Polestar'
     }
   }
   $fvs = @(Get-ChildItem (Join-Path $wow 'WTF\Account') -Recurse -Filter 'ForeverVisibility.lua' -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*SavedVariables' })
