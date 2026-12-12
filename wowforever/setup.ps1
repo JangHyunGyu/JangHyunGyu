@@ -21,6 +21,9 @@
 # Polestar_Language, Polestar_GroundTrail and Polestar_GroupFinder are real modules and are installed (Polestar's own default is off in-game).
 # 2026-12-10: the user asked for the Polestar ground trail (/polestar trail) ON by default. Step 6d patches
 # Polestar\Nav\WorldTrail.lua (W.DEFAULTS enabled = true) after every Polestar install, so an update does not turn it back off.
+# 2026-12-12: Polestar 0.4.5.2 made the gear/upgrade stat weights default to Dungeon. The user wants Questing, so step 9 writes
+# PolestarDB.settings.gear.mode.DRUID = "questing" (account SavedVariables, game closed only). GodJohnson 6.95 keeps the same
+# frontArrow / navigationArrowDisabled keys, so the step 9 arrow edit is unchanged (its auto-setup button resets them: re-run this script after using it).
 & {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -282,7 +285,7 @@ if (Test-Path $al) {
 
 # ---- 9. SavedVariables (only with the game closed, only once the files exist) ----
 if ($running) {
-  Say 'The game is running: SavedVariables were not touched. Close the game and run this again for the GodJohnson arrow setting and ForeverVisibility weatherDensity unmanage.'
+  Say 'The game is running: SavedVariables were not touched. Close the game and run this again for the GodJohnson arrow setting, the Polestar gear weights (Questing) and ForeverVisibility weatherDensity unmanage.'
 } else {
   $svs = @(Get-ChildItem (Join-Path $wow 'WTF\Account') -Recurse -Filter 'GodJohnsonGoldBorder.lua' -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*SavedVariables' })
   if ($svs.Count -eq 0) { Say 'GodJohnson settings file does not exist yet. Log in once, close the game, then run this again.' }
@@ -300,6 +303,26 @@ if ($running) {
       Say 'GodJohnson 3D arrow already off'
     } else {
       Say 'GodJohnson arrow keys not found in the settings file: turn the 3D arrow off in the GodJohnson options instead'
+    }
+  }
+  $pvs = @(Get-ChildItem (Join-Path $wow 'WTF\Account') -Recurse -Filter 'Polestar.lua' -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*SavedVariables' })
+  if ($pvs.Count -eq 0) { Say 'Polestar settings file does not exist yet. Log in once, close the game, then run this again to set the gear stat weights to Questing.' }
+  foreach ($sv in $pvs) {
+    $old = [IO.File]::ReadAllText($sv.FullName, $utf8)
+    if ($old -match '\["gear"\]\s*=\s*\{') {
+      Say 'Polestar gear stat weights already stored in SavedVariables (left as is)'
+      continue
+    }
+    $rxs = New-Object System.Text.RegularExpressions.Regex('(?m)^(\["settings"\]\s*=\s*\{)')
+    $new = $rxs.Replace($old, ('$1' + $lf + '["gear"] = { ["mode"] = { ["DRUID"] = "questing" } },'), 1)
+    if ($new -ne $old) {
+      $svb = Join-Path $stage 'sv_backup'
+      New-Item -ItemType Directory -Force $svb | Out-Null
+      Copy-Item $sv.FullName -Destination $svb -Force
+      [IO.File]::WriteAllText($sv.FullName, $new, $utf8)
+      Say 'Polestar gear stat weights set to Questing for Druid (backup in staging\sv_backup)'
+    } else {
+      Say 'WARNING: could not find the settings table in Polestar.lua; set Gear weights to Questing in the Polestar options'
     }
   }
   $fvs = @(Get-ChildItem (Join-Path $wow 'WTF\Account') -Recurse -Filter 'ForeverVisibility.lua' -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*SavedVariables' })
