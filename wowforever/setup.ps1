@@ -177,7 +177,18 @@ if (Test-Path $fvStore) {
       Copy-Item $fvStore $bak -Force
       [IO.File]::WriteAllText($fvStore, $txt.Replace($anchor, $ins), $utf8)
       Say 'ForeverVisibility weatherDensity left to ClearHorizons (Store.lua backup in staging)'
-    } else { Say 'WARNING: ForeverVisibility IsManaged anchor not found; weather overlap may remain' }
+    } else {
+      # 2026-12-17: ForeverVisibility 0.26.6 ships a compiled Store.lua (ns.IsManaged = function(entry)).
+      $anchor2 = 'ns.IsManaged = function(entry)' + $nl
+      if ($txt.Contains($anchor2)) {
+        $ins2 = $anchor2 + '    -- 2026-12-17: ClearHorizons owns weatherDensity and RAIDweatherDensity (ForeverVisibility 0.26.6 compiled form of IsManaged)' + $nl + '    if entry and entry.key == "weatherDensity" then return false end' + $nl
+        $bak = Join-Path $stage 'backup_ForeverVisibility'
+        New-Item -ItemType Directory -Force $bak | Out-Null
+        Copy-Item $fvStore $bak -Force
+        [IO.File]::WriteAllText($fvStore, $txt.Replace($anchor2, $ins2), $utf8)
+        Say 'ForeverVisibility weatherDensity left to ClearHorizons (0.26.6 compiled Store.lua; backup in staging)'
+      } else { Say 'WARNING: ForeverVisibility IsManaged anchor not found; weather overlap may remain' }
+    }
   } else { Say 'ForeverVisibility weatherDensity already left to ClearHorizons' }
 } else { Say 'WARNING: ForeverVisibility Store.lua not found, weather patch skipped' }
 
@@ -196,7 +207,18 @@ if ((Test-Path $fvStore) -and (Test-Path (Join-Path $ao 'Iris'))) {
       Copy-Item $fvStore $bak -Force
       [IO.File]::WriteAllText($fvStore, $txt.Replace($anchor, $ins), $utf8)
       Say 'ForeverVisibility brightness/contrast/gamma left to Iris (Store.lua backup in staging)'
-    } else { Say 'WARNING: ForeverVisibility IsManaged Iris anchor not found; picture-cvar overlap may remain' }
+    } else {
+      # 2026-12-17: 0.26.6 compiled Store.lua: insert right after the weatherDensity early return added by 6b.
+      $anchor2 = '    if entry and entry.key == "weatherDensity" then return false end' + $nl
+      if ($txt.Contains($anchor2)) {
+        $ins2 = $anchor2 + '    -- 2026-12-17: Iris owns Brightness, Contrast and Gamma' + $nl + '    if entry and (entry.key == "brightness" or entry.key == "contrast" or entry.key == "gamma") then return false end' + $nl
+        $bak = Join-Path $stage 'backup_ForeverVisibility'
+        New-Item -ItemType Directory -Force $bak | Out-Null
+        if (-not (Test-Path (Join-Path $bak 'Store.lua'))) { Copy-Item $fvStore $bak -Force }
+        [IO.File]::WriteAllText($fvStore, $txt.Replace($anchor2, $ins2), $utf8)
+        Say 'ForeverVisibility brightness/contrast/gamma left to Iris (0.26.6 compiled Store.lua; backup in staging)'
+      } else { Say 'WARNING: ForeverVisibility IsManaged Iris anchor not found; picture-cvar overlap may remain' }
+    }
   } else { Say 'ForeverVisibility brightness/contrast/gamma already left to Iris' }
 } elseif (Test-Path $fvStore) { Say 'WARNING: Iris folder missing, brightness overlap patch skipped' }
 
