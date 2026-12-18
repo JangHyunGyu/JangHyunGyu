@@ -1,4 +1,4 @@
--- DruidMacros 5.16: 드루이드 한글 매크로 자동 생성 + 단축바 자동 배치 (5.16: 전투 중 단축바가 사라지던 UI 오염 수정. SetActionBarToggles/MultiActionBar_Update 호출 삭제, 보호 함수는 전투 밖에서만)
+-- DruidMacros 5.17: 드루이드 한글 매크로 자동 생성 + 단축바 자동 배치 (5.17: 단축바에 남은 낮은 등급 스킬을 최고 등급으로 자동 교체, 추가 칸에도 최고 등급 배치. 5.16: 전투 중 단축바가 사라지던 UI 오염 수정. SetActionBarToggles/MultiActionBar_Update 호출 삭제, 보호 함수는 전투 밖에서만)
 local TAG = "|cffff7d0a[드루이드 매크로]|r "
 local function P(msg) print(TAG .. msg) end
 -- 5.16: 전투 중에는 보호된 함수(바인딩, 매크로, 단축바 배치)를 절대 부르지 않는다. 모든 보호 작업 함수는 맨 앞에서 이걸 확인한다.
@@ -389,18 +389,69 @@ local SPELLBARS = {
   {96,  {[1]=6807, [2]=779, [3]=99, [4]={16857,770}, [5]={{{1238122,16979},"DM 돌진"},6795}, [7]={1238070,1238069,407995}, [8]=1328617}}, -- 곰: 1후려치기 2휘둘러치기 3위협의 포효 4요정불꽃 5포효(특성 찍으면 Shift 야성의 돌진) 7원시의 이빨(G, 5.14, 배운 최고 등급) 8가르기(특성)
   {108, {[1]=5176, [2]=8921, [3]=339,   [4]=770,   [5]=2637}},              -- 달빛야수
 }
+-- 5.17: 같은 이름 주문 중 최고 등급(패시브·다른 특성 제외). 기본은 마지막 항목이 최고 등급이고,
+-- subName(예: "2 레벨")에 숫자가 있으면 등급 숫자가 가장 큰 것을 고른다(같으면 뒤쪽 항목).
 local function BookSlot(name)
-  local best, bestID
+  if not name then return nil, nil end
+  local best, bestID, bestRank
   pcall(function()
     for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
       local info = C_SpellBook.GetSpellBookSkillLineInfo(i)
-      for j = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
-        local it = C_SpellBook.GetSpellBookItemInfo(j, Enum.SpellBookSpellBank.Player)
-        if it and it.name == name and it.spellID then best, bestID = j, it.spellID end -- 마지막 = 최고 등급
+      if info and not info.isGuild then
+        for j = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+          local it = C_SpellBook.GetSpellBookItemInfo(j, Enum.SpellBookSpellBank.Player)
+          if it and it.name == name and it.spellID and not it.isOffSpec
+            and not (Enum.SpellBookItemType and it.itemType and it.itemType ~= Enum.SpellBookItemType.Spell) then
+            local passive = it.isPassive
+            if passive == nil and C_Spell and C_Spell.IsSpellPassive then
+              local okP, pv = pcall(C_Spell.IsSpellPassive, it.spellID)
+              if okP then passive = pv end
+            end
+            if not passive then
+              local rank
+              pcall(function()
+                local sub = it.subName
+                if type(sub) == "string" then rank = tonumber(sub:match("(%d+)")) end
+              end)
+              local take
+              if not best then take = true
+              elseif rank and bestRank then take = rank >= bestRank
+              elseif bestRank and not rank then take = false -- 이미 등급을 아는 항목이 있으면 등급 없는 뒤 항목으로 덮지 않음
+              else take = true end -- 등급 숫자를 못 읽으면 예전처럼 뒤쪽(마지막) 항목
+              if take then best, bestID, bestRank = j, it.spellID, rank end
+            end
+          end
+        end
       end
     end
   end)
   return best, bestID
+end
+
+-- 5.17: 1~120번 단축바의 낮은 등급 주문을 같은 칸 그대로 최고 등급으로 바꾼다(전투 밖에서만). 탈것은 건드리지 않는다.
+local function UpgradeSpells()
+  if InCombat() then return end
+  local upgraded = 0
+  for slot = 1, 120 do
+    local ok, t, id, sub = pcall(GetActionInfo, slot)
+    if ok and t == "spell" and id and not MountIDOf(t, id, sub) and not InCombat() then
+      local okN, name = pcall(N, id, nil)
+      if okN and name then
+        local j, topID = BookSlot(name)
+        if j and topID and topID ~= id and not InCombat() then
+          ClearCursor()
+          pcall(C_SpellBook.PickupSpellBookItem, j, Enum.SpellBookSpellBank.Player)
+          if GetCursorInfo() and not InCombat() then
+            PlaceAction(slot)
+            local ok2, t2, id2 = pcall(GetActionInfo, slot)
+            if ok2 and t2 == "spell" and id2 == topID then upgraded = upgraded + 1 end
+          end
+          ClearCursor()
+        end
+      end
+    end
+  end
+  if upgraded > 0 then P("낮은 등급 스킬 "..upgraded.."개를 최고 등급으로 올렸어요.") end
 end
 local function PlaceSpell(slot, id)
   if InCombat() then return end -- 5.16
@@ -443,6 +494,7 @@ local function PlaceSpells()
   for _, bar in ipairs(SPELLBARS) do
     for i, id in pairs(bar[2]) do PlaceSpell(bar[1] + i, id) end
   end
+  pcall(UpgradeSpells) -- 5.17
 end
 
 local function Restore()
@@ -581,7 +633,7 @@ local function PlaceExtras()
           local passive = it.isPassive
           if passive == nil and C_Spell and C_Spell.IsSpellPassive then passive = C_Spell.IsSpellPassive(it.spellID) end
           if passive then return end
-          addSpell(it.name, j)
+          addSpell(it.name, nil) -- 5.17: 첫 항목(1등급)을 고정하지 않고, 놓을 때 BookSlot으로 최고 등급을 찾는다
         end)
       end
     end
@@ -608,7 +660,7 @@ local function PlaceExtras()
         elseif w[1] == "mount" then PickupMount(w[2])
         elseif w[1] == "item" then ((C_Item and C_Item.PickupItem) or PickupItem)(w[2])
         else
-          local j = w[3] or BookSlot(w[2])
+          local j = BookSlot(w[2]) or w[3] -- 5.17: 항상 최고 등급 우선
           if j then C_SpellBook.PickupSpellBookItem(j, Enum.SpellBookSpellBank.Player) end
           if not GetCursorInfo() then ((C_Spell and C_Spell.PickupSpell) or PickupSpell)(w[2]) end
         end
@@ -622,6 +674,7 @@ local function PlaceExtras()
     shortWarned = true
     P("빈 칸이 모자라 "..(#want - wi + 1).."개를 못 넣었어요. ESC > 설정 > 단축바에서 추가 단축바(2~5)를 모두 켜 주세요(애드온이 직접 켜면 전투 중 UI가 깨져서 안 해요).")
   end
+  pcall(UpgradeSpells) -- 5.17: 이미 칸에 있던 낮은 등급 주문도 최고 등급으로
 end
 
 -- 5.4/5.12 바 수정: Q·E로 폼을 풀고 바로 다시 변신하면(이동 불가·감속 풀기) 포에버가
@@ -781,12 +834,18 @@ f:SetScript("OnEvent", function(self, ev)
       Run(DruidMacrosDB.placed and "refresh" or "setup")
       -- 5.15: 탈것 목록은 접속 직후엔 늦게 오는 수가 있어, 조금 뒤에 한 번 더 빠진 것만 채운다(중복 없음)
       C_Timer.After(10, function()
-        if IsDruid() and DruidMacrosDB.placed and not InCombat() then pcall(PlaceExtras) end
+        if IsDruid() and DruidMacrosDB.placed and not InCombat() then pcall(PlaceExtras); pcall(UpgradeSpells) end -- 5.17
       end)
     end)
   elseif ev == "PLAYER_REGEN_ENABLED" then
     -- 5.16: 전투가 막 끝난 순간에는 블리자드 쪽 바 갱신이 아직 도는 중이라, 1초 쉬었다가 모아 둔 일을 한다
     if pending and C_Timer and C_Timer.After then C_Timer.After(1, DrainPending) end
+    -- 5.17: 전투 중에 새 등급을 배웠으면 전투가 끝난 뒤 낮은 등급 칸을 올린다
+    if C_Timer and C_Timer.After then
+      C_Timer.After(1.5, function()
+        if IsDruid() and DruidMacrosDB and DruidMacrosDB.placed and not InCombat() then pcall(UpgradeSpells) end
+      end)
+    end
   else
     -- 새 기술(광포한 곰, 독 해제, 암습 등)을 배우면 매크로·빈 칸 배치를 갱신
     ScheduleRefresh(1.5)

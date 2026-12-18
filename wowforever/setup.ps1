@@ -16,7 +16,7 @@
 # ComboPointsForever/ForeverComboBar.
 # 2026-12-10: ForeverLayerHop is removed for good (LayerSwap is the layer addon; FLH was a second
 # nameplate-CVar writer that errored in combat). It is in $skip, so a rerun deletes it from AddOns
-# (a copy stays in staging\removed_addons). DruidMacros 5.16 is required (combat-safe bars).
+# (a copy stays in staging\removed_addons). DruidMacros 5.17 is required (combat-safe bars, auto-upgrade low-rank spells).
 # 2026-12-10: Polestar 0.4.5 added Polestar_trTR (Turkish). Only koKR is kept; trTR is in $skip with the other language packs.
 # Polestar_Language, Polestar_GroundTrail and Polestar_GroupFinder are real modules and are installed (Polestar's own default is off in-game).
 # 2026-12-10: the user asked for the Polestar ground trail (/polestar trail) ON by default. Step 6d patches
@@ -255,9 +255,9 @@ $ver = (Select-String -Path (Join-Path $dm 'DruidMacros.toc') -Pattern '^## Vers
 $luaMd5 = (Get-FileHash (Join-Path $dm 'DruidMacros.lua') -Algorithm MD5).Hash.ToLower()
 $tocMd5 = (Get-FileHash (Join-Path $dm 'DruidMacros.toc') -Algorithm MD5).Hash.ToLower()
 Say ('DruidMacros ' + $ver + '  lua=' + $luaMd5 + '  toc=' + $tocMd5)
-$need = [version]'5.16'
+$need = [version]'5.17'
 $got = $null; [void][version]::TryParse($ver, [ref]$got)
-if (-not $got -or $got -lt $need) { throw ('DruidMacros in this repo is ' + $ver + ', need 5.16 or newer') }
+if (-not $got -or $got -lt $need) { throw ('DruidMacros in this repo is ' + $ver + ', need 5.17 or newer') }
 
 # ---- 8. TUGs solo guides: drop dungeon / instance quests everywhere, elite quests in guides from level 20,
 #         quests that need a removed quest first, and the dungeon-only instruction lines ----

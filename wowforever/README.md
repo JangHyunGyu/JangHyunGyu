@@ -7,7 +7,7 @@ irm https://raw.githubusercontent.com/JangHyunGyu/JangHyunGyu/main/wowforever/se
 ```
 
 - 게임 폴더 `_forever_`를 찾고, 작업내역서의 애드온을 **그날 최신**으로 설치합니다. ClearHorizons(안개·날씨, `/ch`, `/ch weather 0`)도 포함됩니다.
-- `DruidMacros`는 이 저장소 파일만 씁니다(현재 **5.16**). 매크로와 키 바인딩은 로그인 때 애드온이 적용합니다. 게임이 켜져 있으면 SavedVariables는 건드리지 않습니다.
+- `DruidMacros`는 이 저장소 파일만 씁니다(현재 **5.17**. 5.17부터 단축바에 남은 낮은 등급 스킬을 로그인·새 등급 습득 때 최고 등급으로 자동 교체). 매크로와 키 바인딩은 로그인 때 애드온이 적용합니다. 게임이 켜져 있으면 SavedVariables는 건드리지 않습니다.
 - ForeverVisibility의 Weather(weatherDensity)는 ClearHorizons와 겹치므로, 설치 때 Store.lua를 패치해 그 항목을 관리하지 않게 합니다. 2026-12-17부터 ForeverVisibility 0.26.6의 컴파일된 Store.lua(`ns.IsManaged = function(entry)`)에도 같은 패치(밝기·대비·감마는 Iris에 맡기기 포함)를 넣도록 setup.ps1 6b·6c를 보강했습니다. 게임을 끈 뒤 스크립트를 다시 실행하면 SavedVariables에도 반영합니다.
 - 레벨업 가이드는 Polestar입니다(0.5.0.3, 언어 팩은 koKR만 설치). 2026-12-18 PC-056 설치 기준 Questie 12.21.0 + QuestieDB 1.1.15, ShortestPathForever 1.59.5, 갓존슨 6.196, LayerSwap 1.14.85, GatherMate2 1.52.8 + Data v43.0, FasterLoot 20261216, ForeverVisibility 0.26.6. 0.4.5의 새 기능 중 지면 길잡이(`/polestar trail`)는 사용자 요청으로 **기본 켜짐**입니다(setup.ps1 6d가 `Polestar\Nav\WorldTrail.lua`의 기본값을 패치). 파티 찾기는 Polestar 기본값대로 꺼진 채로 설치됩니다. 장비·업그레이드 능력치 가중치는 Polestar 새 기본값(던전) 대신 **퀘스트**로 맞춥니다(setup.ps1 9단계가 `PolestarDB.settings.gear.mode.DRUID = "questing"`을 씀, 게임을 끈 뒤 실행). 2026-12-12부터 Polestar의 **Shortest Path Forever에 안내 맡기기**(설정 > 연동)를 **켜 둡니다**. 그러면 길안내는 항상 ShortestPathForever가 맡고, Polestar의 화살표·경로선·지면 길잡이는 그동안 숨겨져 경로가 두 개 보이지 않습니다(setup.ps1 9단계가 `PolestarDB.settings.nav.spfHandoff = true`를 씀).
 - 2026-12-11: **Deathskip 0.4.33**(CurseForge 1809217, 폴더 이름 `UnstuckSkipsForever`) 추가. 세계 지도에서 세부 지역별로 죽었을 때 어느 무덤(영혼의 치유사)에서 부활하는지 보여 주고, 화면에 작은 안내 상자를 띄웁니다. 미니맵 버튼 왼쪽 클릭은 안내 상자 켜기/끄기, 오른쪽 클릭은 옵션입니다(`/usf`도 옵션).
@@ -15,7 +15,7 @@ irm https://raw.githubusercontent.com/JangHyunGyu/JangHyunGyu/main/wowforever/se
 
 자세한 키 표·버전 이력은 `작업내역서_와우포에버_애드온.md` 4-7절(5.11 키 배치)을 보세요.
 
-## DruidMacros 5.16 키 (요약, 5.11부터 같음; 5.16은 전투 중 바 소실 수정)
+## DruidMacros 5.17 키 (요약, 5.11부터 같음; 5.16은 전투 중 바 소실 수정, 5.17은 낮은 등급 스킬 자동 교체)
 
 | 키 | 동작 |
 |---|---|
@@ -29,4 +29,4 @@ irm https://raw.githubusercontent.com/JangHyunGyu/JangHyunGyu/main/wowforever/se
 | E R F F1 휠클릭 X V | 곰 / 강타·엘룬·손아귀 / 생존기 / 변신해제 / 숨기 / 해제 / 부활 |
 | C | 캐릭터 창 |
 
-lua MD5 `1ab4b98e2845de476b5f126926ba3068` / toc MD5 `db9078255efb3b07bf0da5043ab24b6c`
+lua MD5 `2f6d363d78c868b6225cdf45119ecd7e` / toc MD5 `dbaecd39c96690d7b4a2bb8b77237315`
