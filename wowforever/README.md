@@ -15,7 +15,7 @@ irm https://raw.githubusercontent.com/JangHyunGyu/JangHyunGyu/main/wowforever/se
 
 자세한 키 표·버전 이력은 `작업내역서_와우포에버_애드온.md` 4-7절(5.11 키 배치)을 보세요.
 
-## DruidMacros 5.17 키 (요약, 5.11부터 같음; 5.16은 전투 중 바 소실 수정, 5.17은 낮은 등급 스킬 자동 교체)
+## DruidMacros 5.17 키 (요약, 5.14부터 같음; 5.13·5.14에 G 추가, 5.16은 전투 중 바 소실 수정, 5.17은 낮은 등급 스킬 자동 교체)
 
 | 키 | 동작 |
 |---|---|
@@ -27,6 +27,7 @@ irm https://raw.githubusercontent.com/JangHyunGyu/JangHyunGyu/main/wowforever/se
 | Q | 항상 표범(물속도). 이미 변신이면 풀고 다시 |
 | Shift+Q | 수영 중 바다표범, 아니면 치타 |
 | E R F F1 휠클릭 X V | 곰 / 강타·엘룬·손아귀 / 생존기 / 변신해제 / 숨기 / 해제 / 부활 |
+| G | 표범·숨기 힘의 전환, 곰 원시의 이빨 |
 | C | 캐릭터 창 |
 
 lua MD5 `2f6d363d78c868b6225cdf45119ecd7e` / toc MD5 `dbaecd39c96690d7b4a2bb8b77237315`
