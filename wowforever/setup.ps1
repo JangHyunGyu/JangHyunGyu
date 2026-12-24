@@ -247,6 +247,36 @@ if (Test-Path $wt) {
   }
 } else { Say 'Polestar Nav\WorldTrail.lua not found; ground trail default patch skipped' }
 
+# ---- 6e. ClearHorizons: stop the volumeFogLevel OnUpdate flip (FPS drop, 2026-12-24 PC-008) ----
+# ClearHorizons v1.1.3 flips volumeFogLevel between 0 and 1 every few frames from an OnUpdate in Apply().
+# Each change makes the client log "Render Settings Changed" (gx.log, about every 140 ms on PC-008) and
+# rebuild render settings, which dropped FPS to about 13-14. This patch makes Apply() restore the real
+# fog level and never start the pulse. Weather clearing (ApplyWeather / EnforceWeather) is not touched.
+# Idempotent: does nothing when the patch comment is already present. CRLF/LF safe. UTF-8 without BOM.
+$chLua = Join-Path $ao 'ClearHorizons\ClearHorizons.lua'
+if (Test-Path $chLua) {
+  $txt = [IO.File]::ReadAllText($chLua, $utf8)
+  $mark = '-- Patched: disable volumeFogLevel OnUpdate flip (prevents Render Settings Changed FPS drop)'
+  if ($txt.Contains($mark)) {
+    Say 'ClearHorizons volumeFogLevel flip already disabled'
+  } else {
+    $nl = $lf; if ($txt.Contains($cr + $lf)) { $nl = $cr + $lf }
+    $anchor = 'local function Apply()' + $nl + $tab + 'pulse:SetScript("OnUpdate", nil)' + $nl + $tab + 'if not db.enabled then return RestoreLevel() end'
+    $repl = 'local function Apply()' + $nl + $tab + 'pulse:SetScript("OnUpdate", nil)' + $nl + $tab + $mark + $nl + $tab + 'if true then return RestoreLevel() end'
+    if ($txt.Contains($anchor)) {
+      $bak = Join-Path $stage 'backup_ClearHorizons'
+      New-Item -ItemType Directory -Force $bak | Out-Null
+      Copy-Item $chLua -Destination $bak -Force
+      $i = $txt.IndexOf($anchor)
+      $txt = $txt.Substring(0, $i) + $repl + $txt.Substring($i + $anchor.Length)
+      [IO.File]::WriteAllText($chLua, $txt, $utf8)
+      Say 'ClearHorizons volumeFogLevel flip disabled (ClearHorizons.lua backup in staging\backup_ClearHorizons)'
+    } else {
+      Say 'WARNING: ClearHorizons Apply() anchor not found (upstream changed); fog flip patch not applied'
+    }
+  }
+} else { Say 'ClearHorizons\ClearHorizons.lua not found; fog flip patch skipped' }
+
 # ---- 7. DruidMacros (this repo: macros + keybinds; never an older pinned zip) ----
 $dm = Join-Path $ao 'DruidMacros'
 New-Item -ItemType Directory -Force $dm | Out-Null
