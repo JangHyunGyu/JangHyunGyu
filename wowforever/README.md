@@ -16,6 +16,14 @@ irm https://raw.githubusercontent.com/JangHyunGyu/JangHyunGyu/main/wowforever/se
 
 자세한 키 표·버전 이력은 `작업내역서_와우포에버_애드온.md` 4-8절(6.0 필드 PvP 키 배치)을 보세요.
 
+## 필드 PvP 애드온 (2026-12-25)
+
+- Spy Forever 0.1.36(폴더 Spy): 근처 적 플레이어 목록과 경고음. 설정은 /spy config
+- Forever Simple DR 0.29.9(폴더 ForeverDR): 내 기절·뿌리 점감 표시. 위치 조절은 /fdr unlock, 끝나면 /fdr lock
+- MiniAuras 5.50.0: 적 생존기·중요 버프 알림만 켬(나머지는 GodJohnson·기본 이름표와 겹쳐 끔)
+- Deathskip은 UnstuckSkipsForever 폴더입니다(이미 포함).
+- setup.ps1의 6f가 기본값을 넣습니다. 접속 후 비전투 상태에서 한 번 입력: `/run local s=C_CVar.SetCVar;s("nameplateShowAll","1");s("doNotFlashLowHealthWarning","0");print("PvP",GetCVar("nameplateShowAll"),GetCVar("doNotFlashLowHealthWarning"))`
+
 ## DruidMacros 6.0 키 (필드 PvP, 2026-12-25)
 
 | 키 | 은신 | 표범 | 곰 | 사람 |

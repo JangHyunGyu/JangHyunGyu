@@ -144,6 +144,11 @@ $sources += @{ Key = 'Iris'; Kind = 'curse'; Id = 1745976; Label = 'Iris' }
 # 2026-12-11: Deathskip 0.4.33 (CurseForge 1809217, by Bellucci; folder name UnstuckSkipsForever). Shows on the world map
 # which graveyard/spirit healer you respawn at per subzone, plus an on-screen box. User-approved install (t874).
 $sources += @{ Key = 'Deathskip'; Kind = 'curse'; Id = 1809217; Label = 'Deathskip' }
+# 2026-12-25: PvP addons (user approved). Spy Forever = nearby enemy players, Forever Simple DR (folder ForeverDR) =
+# diminishing returns, MiniAuras = big alert when an enemy player uses a defensive/important buff (Alerts only, see 6f).
+$sources += @{ Key = 'SpyForever'; Kind = 'curse'; Id = 1701654; Label = 'Spy Forever' }
+$sources += @{ Key = 'ForeverDR'; Kind = 'curse'; Id = 1724602; Label = 'Forever Simple DR' }
+$sources += @{ Key = 'MiniAuras'; Kind = 'curse'; Id = 1439482; Label = 'MiniAuras' }
 $invenRef = 'https://www.inven.co.kr/board/wow/6569/360'
 foreach ($n in 'FindParty', 'MessageQueue') {
   $sources += @{ Key = $n; Kind = 'inven'; Label = $n; Url = ('https://upload3.inven.co.kr/upload/2026/10/02/bbs/' + $n + '.zip'); Referer = $invenRef }
@@ -473,6 +478,47 @@ if (Test-Path $chLua) {
     }
   }
 } else { Say 'ClearHorizons\ClearHorizons.lua not found; fog flip patch skipped' }
+
+# ---- 6f. PvP addons: Spy Forever, Forever DR, MiniAuras defaults (2026-12-25, user approved) ----
+# Changes defaults only, so anything the user sets in game wins. Spy: sound on the Master channel, at most
+# 8 rows. Forever DR: next duration as text (50% / 25% / IMM), bigger target icons, smaller nameplate icons.
+# MiniAuras: only the Alerts module stays on (GodJohnson and the default nameplates already show the rest),
+# no starter aura icons, and Blizzard nameplate settings are left alone.
+# Idempotent: does nothing when the patch comment is already present. UTF-8 without BOM.
+$pvpMark = '-- 2026-12-25 setup patch (PvP defaults, wowforever/setup.ps1)'
+$pvpPatches = @(
+  @{ Name = 'Spy'; File = 'Spy\Spy.lua'; Anchor = 'SM:Register("statusbar", "Flat"'; Lines = @(
+    'Default_Profile.profile.SoundChannel = "Master"',
+    'Default_Profile.profile.ResizeSpyLimit = 8') },
+  @{ Name = 'ForeverDR'; File = 'ForeverDR\Store.lua'; Anchor = 'rules = {' + $lf + '    x = {-3000, 3000},'; Lines = @(
+    'defaults.stackStyle = "next"',
+    'defaults.iconSize = 40',
+    'defaults.plateSize = 26') },
+  @{ Name = 'MiniAuras'; File = 'MiniAuras\Config\Defaults.lua'; Anchor = 'addon.Config.Defaults = dbDefaults'; Lines = @(
+    'for name, module in pairs(dbDefaults.Modules) do',
+    '  if name ~= "Alerts" and type(module.Enabled) == "table" then',
+    '    for context in pairs(module.Enabled) do module.Enabled[context] = false end',
+    '  end',
+    'end',
+    'dbDefaults.Modules.PersonalAuras.SeededDefaults = true',
+    'dbDefaults.ConfigureBlizzardNameplates = false') }
+)
+foreach ($pp in $pvpPatches) {
+  $pf = Join-Path $ao $pp.File
+  if (-not (Test-Path $pf)) { Say ('WARNING: ' + $pp.File + ' not found; PvP defaults not applied'); continue }
+  $txt = [IO.File]::ReadAllText($pf, $utf8)
+  if ($txt.Contains($pvpMark)) { Say ($pp.Name + ' PvP defaults already applied'); continue }
+  $nl = $lf; $anchor = $pp.Anchor
+  if ($txt.Contains($cr + $lf)) { $nl = $cr + $lf; $anchor = $anchor.Replace($lf, $nl) }
+  $i = $txt.IndexOf($anchor)
+  if ($i -lt 0) { Say ('WARNING: ' + $pp.Name + ' defaults anchor not found (upstream changed); PvP defaults not applied'); continue }
+  $bak = Join-Path $stage ('backup_' + $pp.Name)
+  New-Item -ItemType Directory -Force $bak | Out-Null
+  Copy-Item $pf -Destination $bak -Force
+  $txt = $txt.Substring(0, $i) + $pvpMark + $nl + ($pp.Lines -join $nl) + $nl + $txt.Substring($i)
+  [IO.File]::WriteAllText($pf, $txt, $utf8)
+  Say ($pp.Name + ' PvP defaults applied')
+}
 
 # ---- 7. DruidMacros (this repo: macros + keybinds; never an older pinned zip) ----
 $dm = Join-Path $ao 'DruidMacros'
