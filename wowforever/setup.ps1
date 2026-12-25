@@ -25,6 +25,9 @@
 # PolestarDB.settings.gear.mode.DRUID = "questing" (account SavedVariables, game closed only). GodJohnson 6.95 keeps the same
 # frontArrow / navigationArrowDisabled keys, so the step 9 arrow edit is unchanged (its auto-setup button resets them: re-run this script after using it).
 # 2026-12-12: the user turned on Polestar's "Hand guiding to Shortest Path Forever" (Settings > Integrations), so step 9 also writes
+# 2026-12-25: faster install for a new PC. Version lookups and downloads run in parallel (runspace pool, Windows PowerShell 5.1 compatible),
+# and a prebuilt patched bundle (GitHub release asset wowforever-bundle, manifest wowforever/bundle.json) is used by default;
+# only addons newer than the bundle are downloaded separately. All patches still run afterwards, so the result is the same.
 # PolestarDB.settings.nav.spfHandoff = true (account SavedVariables, game closed only).
 & {
 $ErrorActionPreference = 'Stop'
@@ -65,53 +68,238 @@ function Get-File($url, $out, $referer) {
   & curl.exe @a
   if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw ('download failed: ' + $url) }
 }
-function Get-GitHub($repo, $pattern) {
-  $rels = Invoke-RestMethod ('https://api.github.com/repos/' + $repo + '/releases?per_page=20') -Headers @{ 'User-Agent' = 'curl' }
-  foreach ($r in $rels) {
-    if ($r.prerelease) { continue }
-    $as = $r.assets | Where-Object { $_.name -like $pattern } | Select-Object -First 1
-    if ($as) {
-      $out = Join-Path $zips $as.name
-      Get-File $as.browser_download_url $out $null
-      Say ($repo + '  ' + $r.tag_name)
-      return $out
+# ---- 2. download the latest of everything ----
+# 2026-12-25: faster install. The version lookups (GitHub releases / CurseForge files / Inven HEAD) and the file
+# downloads run in parallel through a runspace pool (works on Windows PowerShell 5.1; Start-ThreadJob is not built in).
+# By default a prebuilt, already-patched bundle (GitHub release asset, described by wowforever/bundle.json) is used:
+# if no addon is newer than the bundle, one download brings everything; if some are newer, only those are downloaded
+# (in parallel) and replace the bundle copies. Every patch step below still runs on the result, so the installed
+# files are the same as downloading every addon separately. If the bundle or its manifest cannot be used, every
+# addon is downloaded separately (in parallel), exactly as before.
+$useBundle = $true
+$meta = Join-Path $stage 'meta'
+New-Item -ItemType Directory -Force $meta | Out-Null
+
+function Invoke-Parallel($jobs, $throttle) {
+  # $jobs: list of @{ Key; Script; Args }. Returns @{ Key; Output; Errors } in input order.
+  $jobs = @($jobs)
+  $results = @{}
+  if ($jobs.Count -eq 0) { return @() }
+  $pool = [runspacefactory]::CreateRunspacePool(1, [Math]::Max(1, [Math]::Min($throttle, $jobs.Count)))
+  $pool.Open()
+  $running = @()
+  try {
+    foreach ($j in $jobs) {
+      $ps = [powershell]::Create()
+      $ps.RunspacePool = $pool
+      [void]$ps.AddScript([string]$j.Script)
+      foreach ($a in @($j.Args)) { [void]$ps.AddArgument($a) }
+      $running += [pscustomobject]@{ Key = $j.Key; PS = $ps; Handle = $ps.BeginInvoke() }
     }
-  }
-  throw ('no release asset for ' + $repo)
-}
-function Get-Curse($id, $label) {
-  $json = & curl.exe -sL -A $UA ('https://www.curseforge.com/api/v1/mods/' + $id + '/files?pageIndex=0&pageSize=20&sort=dateCreated&sortDescending=true')
-  $files = ($json | ConvertFrom-Json).data
-  $f = $files | Where-Object { $_.releaseType -eq 1 -and (@($_.gameVersions) -match '^1\.6') } | Select-Object -First 1
-  if (-not $f) { throw ('no Forever file on CurseForge for ' + $label) }
-  $out = Join-Path $zips $f.fileName
-  Get-File ('https://www.curseforge.com/api/v1/mods/' + $id + '/files/' + $f.id + '/download') $out $null
-  Say ($label + '  ' + $f.fileName)
-  return $out
+    foreach ($r in $running) {
+      $out = $null; $errs = @()
+      try { $out = $r.PS.EndInvoke($r.Handle) } catch { $errs += $_.Exception.Message }
+      foreach ($e in $r.PS.Streams.Error) { $errs += [string]$e }
+      $results[$r.Key] = [pscustomobject]@{ Key = $r.Key; Output = @($out); Errors = $errs }
+      $r.PS.Dispose()
+    }
+  } finally { $pool.Close(); $pool.Dispose() }
+  return @($jobs | ForEach-Object { $results[$_.Key] })
 }
 
-# ---- 2. download the latest of everything ----
-$zipList = @()
-$zipList += Get-GitHub 'Questie/Questie' 'Questie-*.zip'
-$zipList += Get-GitHub 'fitzforge/polestar' 'Polestar-*.zip'
-if ($useTugs) { $zipList += Get-GitHub 'max-ri/Guidelime' 'Guidelime-*.zip' }
-$zipList += Get-GitHub 'cjber/shortest-path-forever' '*forever.zip'
-$zipList += Get-GitHub 'Nevcairiel/GatherMate2' 'GatherMate2-*.zip'
-$zipList += Get-GitHub 'Nevcairiel/GatherMate2_Data' 'GatherMate2_Data-*.zip'
-$zipList += Get-Curse 1707376 'GodJohnson'
-if ($useTugs) { $zipList += Get-Curse 335816 'GuideLime_TUGs_Forever' }
-$zipList += Get-Curse 261459 'FasterLoot'
-$zipList += Get-Curse 1710286 'LayerSwap'
-$zipList += Get-Curse 1724751 'ForeverVisibility'
-$zipList += Get-GitHub 'zakarulcodes/ClearHorizons' 'ClearHorizons-*.zip'
-$zipList += Get-Curse 1745976 'Iris'
+$curlScript = {
+  param($url, $out, $referer, $ua, $head)
+  $a = @('-sL', '--fail', '-A', $ua)
+  if ($head) { $a += @('-I') } else { $a += @('-o', $out) }
+  if ($referer) { $a += @('-e', $referer) }
+  $a += $url
+  $text = & curl.exe @a 2>&1
+  $code = $LASTEXITCODE
+  $len = -1
+  if (-not $head -and $out -and (Test-Path -LiteralPath $out)) { $len = (Get-Item -LiteralPath $out).Length }
+  [pscustomobject]@{ Code = $code; Length = $len; Text = (($text | ForEach-Object { [string]$_ }) -join [string][char]10) }
+}
+function Get-CurlResult($r) {
+  if (-not $r -or $r.Output.Count -eq 0) { return $null }
+  return $r.Output[$r.Output.Count - 1]
+}
+function Read-Text($path) { return [IO.File]::ReadAllText($path, $utf8) }
+
+# sources in install order (same order as before)
+$sources = @()
+$sources += @{ Key = 'Questie'; Kind = 'github'; Repo = 'Questie/Questie'; Pattern = 'Questie-*.zip' }
+$sources += @{ Key = 'Polestar'; Kind = 'github'; Repo = 'fitzforge/polestar'; Pattern = 'Polestar-*.zip' }
+if ($useTugs) { $sources += @{ Key = 'Guidelime'; Kind = 'github'; Repo = 'max-ri/Guidelime'; Pattern = 'Guidelime-*.zip' } }
+$sources += @{ Key = 'ShortestPathForever'; Kind = 'github'; Repo = 'cjber/shortest-path-forever'; Pattern = '*forever.zip' }
+$sources += @{ Key = 'GatherMate2'; Kind = 'github'; Repo = 'Nevcairiel/GatherMate2'; Pattern = 'GatherMate2-*.zip' }
+$sources += @{ Key = 'GatherMate2_Data'; Kind = 'github'; Repo = 'Nevcairiel/GatherMate2_Data'; Pattern = 'GatherMate2_Data-*.zip' }
+$sources += @{ Key = 'GodJohnson'; Kind = 'curse'; Id = 1707376; Label = 'GodJohnson' }
+if ($useTugs) { $sources += @{ Key = 'TUGs'; Kind = 'curse'; Id = 335816; Label = 'GuideLime_TUGs_Forever' } }
+$sources += @{ Key = 'FasterLoot'; Kind = 'curse'; Id = 261459; Label = 'FasterLoot' }
+$sources += @{ Key = 'LayerSwap'; Kind = 'curse'; Id = 1710286; Label = 'LayerSwap' }
+$sources += @{ Key = 'ForeverVisibility'; Kind = 'curse'; Id = 1724751; Label = 'ForeverVisibility' }
+$sources += @{ Key = 'ClearHorizons'; Kind = 'github'; Repo = 'zakarulcodes/ClearHorizons'; Pattern = 'ClearHorizons-*.zip' }
+$sources += @{ Key = 'Iris'; Kind = 'curse'; Id = 1745976; Label = 'Iris' }
 # 2026-12-11: Deathskip 0.4.33 (CurseForge 1809217, by Bellucci; folder name UnstuckSkipsForever). Shows on the world map
 # which graveyard/spirit healer you respawn at per subzone, plus an on-screen box. User-approved install (t874).
-$zipList += Get-Curse 1809217 'Deathskip'
+$sources += @{ Key = 'Deathskip'; Kind = 'curse'; Id = 1809217; Label = 'Deathskip' }
+$invenRef = 'https://www.inven.co.kr/board/wow/6569/360'
+foreach ($n in 'FindParty', 'MessageQueue') {
+  $sources += @{ Key = $n; Kind = 'inven'; Label = $n; Url = ('https://upload3.inven.co.kr/upload/2026/10/02/bbs/' + $n + '.zip'); Referer = $invenRef }
+}
+
+# bundle manifest (small JSON in this repo)
+$manifest = $null
+if ($useBundle) {
+  try {
+    $bm = Join-Path $meta 'bundle.json'
+    & curl.exe -sL --fail -A $UA -o $bm ($RAW + '/bundle.json')
+    if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $bm)) { $manifest = (Read-Text $bm) | ConvertFrom-Json }
+  } catch { $manifest = $null }
+  if (-not $manifest) { Say 'bundle manifest not available: downloading every addon separately (in parallel)' }
+}
+$bundled = @{}
+if ($manifest) { foreach ($b in @($manifest.sources)) { $bundled[[string]$b.key] = $b } }
+
+# version lookups in parallel
+$lookups = @()
+foreach ($s in $sources) {
+  if ($s.Kind -eq 'github') { $lookups += @{ Key = $s.Key; Script = $curlScript; Args = @(('https://api.github.com/repos/' + $s.Repo + '/releases?per_page=20'), (Join-Path $meta ($s.Key + '.json')), $null, 'curl', $false) } }
+  elseif ($s.Kind -eq 'curse') { $lookups += @{ Key = $s.Key; Script = $curlScript; Args = @(('https://www.curseforge.com/api/v1/mods/' + $s.Id + '/files?pageIndex=0&pageSize=20&sort=dateCreated&sortDescending=true'), (Join-Path $meta ($s.Key + '.json')), $null, $UA, $false) } }
+  else { $lookups += @{ Key = $s.Key; Script = $curlScript; Args = @($s.Url, $null, $s.Referer, $UA, $true) } }
+}
+$look = @{}
+foreach ($r in (Invoke-Parallel $lookups 8)) { $look[$r.Key] = $r }
+
+$plan = @()
+foreach ($s in $sources) {
+  $r = Get-CurlResult $look[$s.Key]
+  $p = @{ Key = $s.Key; Kind = $s.Kind; Ok = $false; Newer = $true; Url = $null; Out = $null; Referer = $null; Label = ''; Error = '' }
+  if ($s.Kind -eq 'github') {
+    $p.Label = $s.Repo
+    $file = Join-Path $meta ($s.Key + '.json')
+    if ($r -and $r.Code -eq 0 -and (Test-Path -LiteralPath $file)) {
+      try {
+        $rels = (Read-Text $file) | ConvertFrom-Json
+        foreach ($rel in $rels) {
+          if ($rel.prerelease) { continue }
+          $as = $rel.assets | Where-Object { $_.name -like $s.Pattern } | Select-Object -First 1
+          if ($as) { $p.Ok = $true; $p.Tag = [string]$rel.tag_name; $p.Asset = [string]$as.name; $p.Url = [string]$as.browser_download_url; $p.Out = Join-Path $zips $as.name; $p.Version = [string]$rel.tag_name; break }
+        }
+        if (-not $p.Ok) { $p.Error = 'no release asset for ' + $s.Repo }
+      } catch { $p.Error = 'release list unreadable for ' + $s.Repo + ': ' + $_.Exception.Message }
+    } else { $p.Error = 'release list download failed for ' + $s.Repo }
+  } elseif ($s.Kind -eq 'curse') {
+    $p.Label = $s.Label
+    $file = Join-Path $meta ($s.Key + '.json')
+    if ($r -and $r.Code -eq 0 -and (Test-Path -LiteralPath $file)) {
+      try {
+        $files = ((Read-Text $file) | ConvertFrom-Json).data
+        $f = $files | Where-Object { $_.releaseType -eq 1 -and (@($_.gameVersions) -match '^1\.6') } | Select-Object -First 1
+        if ($f) { $p.Ok = $true; $p.FileId = [string]$f.id; $p.Url = 'https://www.curseforge.com/api/v1/mods/' + $s.Id + '/files/' + $f.id + '/download'; $p.Out = Join-Path $zips $f.fileName; $p.Version = [string]$f.fileName }
+        else { $p.Error = 'no Forever file on CurseForge for ' + $s.Label }
+      } catch { $p.Error = 'CurseForge file list unreadable for ' + $s.Label + ': ' + $_.Exception.Message }
+    } else { $p.Error = 'CurseForge file list download failed for ' + $s.Label }
+  } else {
+    $p.Label = $s.Label
+    $p.Url = $s.Url; $p.Out = Join-Path $zips ($s.Key + '.zip'); $p.Referer = $s.Referer
+    if ($r -and $r.Code -eq 0) {
+      $p.Ok = $true
+      $etag = ''; $lm = ''; $cl = ''
+      foreach ($line in ($r.Text -split '\r?\n')) {
+        if ($line -match '^HTTP/') { $etag = ''; $lm = ''; $cl = '' }
+        elseif ($line -match '^(?i)etag:\s*(.+?)\s*$') { $etag = $Matches[1] }
+        elseif ($line -match '^(?i)last-modified:\s*(.+?)\s*$') { $lm = $Matches[1] }
+        elseif ($line -match '^(?i)content-length:\s*(\d+)') { $cl = $Matches[1] }
+      }
+      $p.ETag = $etag; $p.LastModified = $lm; $p.Size = $cl; $p.Version = ($etag + ' ' + $lm).Trim()
+    } else { $p.Error = 'download failed: ' + $s.Url }
+  }
+  # compare with the bundle
+  $b = $bundled[$s.Key]
+  if ($p.Ok -and $b) {
+    if ($s.Kind -eq 'github' -and [string]$b.tag -eq $p.Tag -and [string]$b.asset -eq $p.Asset) { $p.Newer = $false }
+    elseif ($s.Kind -eq 'curse' -and [string]$b.fileId -eq $p.FileId) { $p.Newer = $false }
+    elseif ($s.Kind -eq 'inven') {
+      if ($p.ETag -and [string]$b.etag -eq $p.ETag) { $p.Newer = $false }
+      elseif (-not $p.ETag -and $p.LastModified -and [string]$b.lastModified -eq $p.LastModified -and [string]$b.size -eq $p.Size) { $p.Newer = $false }
+    }
+  }
+  $plan += $p
+}
+
+# lookup failures: same errors as before for the addon downloads; Inven stays a warning (step 4)
+$bundleOk = $false
+$bundleAddOns = $null
+if ($manifest) {
+  $lookupFailed = @($plan | Where-Object { -not $_.Ok -and $_.Kind -ne 'inven' })
+  if ($lookupFailed.Count -gt 0) {
+    foreach ($p in $lookupFailed) { Say ('WARNING: ' + $p.Error) }
+    throw $lookupFailed[0].Error
+  }
+  $newer = @($plan | Where-Object { $_.Newer })
+  try {
+    $bz = Join-Path $zips ([string]$manifest.asset)
+    Get-File ([string]$manifest.url) $bz $null
+    $hash = (Get-FileHash -LiteralPath $bz -Algorithm SHA256).Hash.ToLower()
+    if ($manifest.sha256 -and $hash -ne ([string]$manifest.sha256).ToLower()) { throw ('bundle checksum mismatch: ' + $hash) }
+    $bdir = Join-Path $stage 'bundle'
+    if (Test-Path -LiteralPath $bdir) { Remove-Item -LiteralPath $bdir -Recurse -Force -Confirm:$false }
+    [IO.Compression.ZipFile]::ExtractToDirectory($bz, $bdir)
+    $bundleAddOns = Join-Path $bdir 'AddOns'
+    if (-not (Test-Path -LiteralPath $bundleAddOns)) { throw 'bundle has no AddOns folder' }
+    $bundleOk = $true
+    Say ('bundle ' + $manifest.asset + ' (' + $manifest.created + ') downloaded and checked')
+  } catch {
+    Say ('WARNING: bundle not used (' + $_.Exception.Message + '): downloading every addon separately (in parallel)')
+    $bundleOk = $false
+  }
+}
+
+$zipList = @()
+$invenFromBundle = @{}
+if ($bundleOk) {
+  $need = @($plan | Where-Object { $_.Newer })
+  $dl = @()
+  foreach ($p in $need) { if ($p.Ok) { $dl += @{ Key = $p.Key; Script = $curlScript; Args = @($p.Url, $p.Out, $p.Referer, $UA, $false) } } }
+  $got = @{}
+  foreach ($r in (Invoke-Parallel $dl 8)) { $got[$r.Key] = Get-CurlResult $r }
+  foreach ($p in $plan) {
+    if (-not $p.Newer) { Say ($p.Label + '  ' + $(if ($bundled[$p.Key].version) { $bundled[$p.Key].version } else { 'bundle' }) + '  (from bundle)'); if ($p.Kind -eq 'inven') { $invenFromBundle[$p.Key] = $true }; continue }
+    if ($p.Kind -eq 'inven') { continue }  # step 4 downloads it
+    $g = $got[$p.Key]
+    if (-not $p.Ok -or -not $g -or $g.Code -ne 0 -or $g.Length -le 0) { throw ('download failed: ' + $p.Url + ' (' + $p.Label + ')') }
+    Say ($p.Label + '  ' + $p.Version + '  (newer than bundle, downloaded)')
+    $zipList += $p.Out
+  }
+} else {
+  $dl = @()
+  foreach ($p in $plan) { if ($p.Kind -ne 'inven' -and $p.Ok) { $dl += @{ Key = $p.Key; Script = $curlScript; Args = @($p.Url, $p.Out, $p.Referer, $UA, $false) } } }
+  $got = @{}
+  foreach ($r in (Invoke-Parallel $dl 8)) { $got[$r.Key] = Get-CurlResult $r }
+  foreach ($p in $plan) {
+    if ($p.Kind -eq 'inven') { continue }
+    if (-not $p.Ok) { throw $p.Error }
+    $g = $got[$p.Key]
+    if (-not $g -or $g.Code -ne 0 -or $g.Length -le 0) { throw ('download failed: ' + $p.Url) }
+    Say ($p.Label + '  ' + $p.Version)
+    $zipList += $p.Out
+  }
+}
 
 # ---- 3. extract and copy (never QuestieTrace, retail GatherMate2 storage, movement speed addons) ----
 $skip = '^(ForeverLayerHop|QuestieTrace|GatherMate2Storage_.*|MovementSpeed|WidgetTools|WidgetToolbox.*|DruidResources|DenoNameplate|TheForeverEra|Baganator|Syndicator|Polestar_(deDE|esES|esMX|frFR|ptBR|ruRU|trTR|zhCN|zhTW))$'
 if (-not $useTugs) { $skip = $skip.Replace('^(', '^(Guidelime|GuideLime_TUGs_Forever|') }
+if ($bundleOk) {
+  # bundle copies first; addons newer than the bundle are copied over them from their own zip below
+  $refreshed = @{}
+  foreach ($p in $plan) { if ($p.Newer -and $bundled[$p.Key]) { foreach ($f in @($bundled[$p.Key].folders)) { $refreshed[[string]$f] = $true } } }
+  foreach ($sub in (Get-ChildItem -LiteralPath $bundleAddOns -Directory)) {
+    if ($sub.Name -match $skip -or $refreshed.ContainsKey($sub.Name)) { continue }
+    if ($sub.Name -eq 'DruidMacros') { continue }  # step 7 always installs DruidMacros from this repo
+    Copy-Item -LiteralPath $sub.FullName -Destination $ao -Recurse -Force
+  }
+}
 foreach ($zip in $zipList) {
   $dir = Join-Path $ext ([IO.Path]::GetFileNameWithoutExtension($zip))
   if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -Confirm:$false }
@@ -134,6 +322,14 @@ foreach ($sub in (Get-ChildItem $ao -Directory)) {
 try {
   foreach ($n in 'FindParty', 'MessageQueue') {
     $zp = Join-Path $zips ($n + '.zip')
+    if ($bundleOk -and $invenFromBundle[$n]) {
+      $src = Join-Path $bundleAddOns $n
+      if (-not (Test-Path -LiteralPath $src)) { throw ($n + ' missing from bundle') }
+      $dst = Join-Path $ao $n
+      New-Item -ItemType Directory -Force $dst | Out-Null
+      Get-ChildItem -LiteralPath $src | Where-Object { $_.Extension -ne '.ahk' } | Copy-Item -Destination $dst -Recurse -Force
+      continue
+    }
     Get-File ('https://upload3.inven.co.kr/upload/2026/10/02/bbs/' + $n + '.zip') $zp 'https://www.inven.co.kr/board/wow/6569/360'
     $dir = Join-Path $ext ('inven_' + $n)
     if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -Confirm:$false }

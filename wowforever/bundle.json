@@ -1,0 +1,199 @@
+{
+ "created": "2026-12-25",
+ "asset": "wowforever-bundle.zip",
+ "url": "https://github.com/JangHyunGyu/JangHyunGyu/releases/download/wowforever-bundle/wowforever-bundle.zip",
+ "sha256": "f2b0331ba3a566b85ab8e4878ce45387183b4b8d34e958400bac7632328f636f",
+ "note": "Prebuilt, already patched (6b/6c ForeverVisibility, 6d Polestar trail, 6e ClearHorizons) addon set for setup.ps1. Forbidden addons are not included. DruidMacros inside is 5.17 but setup.ps1 always installs DruidMacros from the repo.",
+ "sources": [
+  {
+   "key": "Questie",
+   "kind": "github",
+   "repo": "Questie/Questie",
+   "tag": "bundle/v12.22.0+v1.1.16",
+   "asset": "Questie-v12.22.0+v1.1.16.zip",
+   "version": "12.22.0 + QuestieDB 1.1.16",
+   "folders": [
+    "Questie",
+    "QuestieDB"
+   ]
+  },
+  {
+   "key": "Polestar",
+   "kind": "github",
+   "repo": "fitzforge/polestar",
+   "tag": "v0.5.1",
+   "asset": "Polestar-0.5.1.zip",
+   "version": "0.5.1",
+   "folders": [
+    "Polestar",
+    "Polestar_Codex",
+    "Polestar_FreeMode",
+    "Polestar_GroundTrail",
+    "Polestar_Guides",
+    "Polestar_Guides_Alliance",
+    "Polestar_Guides_Horde",
+    "Polestar_ItemDB",
+    "Polestar_Language",
+    "Polestar_Nav",
+    "Polestar_Nav_EK",
+    "Polestar_Nav_Kalimdor",
+    "Polestar_Options",
+    "Polestar_QuestDB",
+    "Polestar_Skins",
+    "Polestar_koKR"
+   ]
+  },
+  {
+   "key": "ShortestPathForever",
+   "kind": "github",
+   "repo": "cjber/shortest-path-forever",
+   "tag": "v1.59.5",
+   "asset": "ShortestPathForever-v1.59.5-forever.zip",
+   "version": "1.59.5",
+   "folders": [
+    "ShortestPathForever"
+   ]
+  },
+  {
+   "key": "GatherMate2",
+   "kind": "github",
+   "repo": "Nevcairiel/GatherMate2",
+   "tag": "1.52.8",
+   "asset": "GatherMate2-1.52.8.zip",
+   "version": "1.52.8",
+   "folders": [
+    "GatherMate2"
+   ]
+  },
+  {
+   "key": "GatherMate2_Data",
+   "kind": "github",
+   "repo": "Nevcairiel/GatherMate2_Data",
+   "tag": "v43.0",
+   "asset": "GatherMate2_Data-v43.0.zip",
+   "version": "v43.0",
+   "folders": [
+    "GatherMate2_Data"
+   ]
+  },
+  {
+   "key": "GodJohnson",
+   "kind": "curse",
+   "id": 1707376,
+   "fileId": 10583334,
+   "fileName": "GodJohnson-6.333.zip",
+   "version": "6.333",
+   "folders": [
+    "GodJohnsonAtlasData",
+    "GodJohnsonBiSData",
+    "GodJohnsonEngineStartup",
+    "GodJohnsonFontChoice_damage_1",
+    "GodJohnsonFontChoice_damage_2",
+    "GodJohnsonFontChoice_damage_3",
+    "GodJohnsonFontChoice_damage_4",
+    "GodJohnsonFontChoice_damage_5",
+    "GodJohnsonFontChoice_damage_6",
+    "GodJohnsonFontChoice_damage_7",
+    "GodJohnsonFontChoice_world_1",
+    "GodJohnsonFontChoice_world_2",
+    "GodJohnsonFontChoice_world_3",
+    "GodJohnsonFontChoice_world_4",
+    "GodJohnsonFontChoice_world_5",
+    "GodJohnsonFontChoice_world_6",
+    "GodJohnsonFontChoice_world_7",
+    "GodJohnsonGoldBorder",
+    "GodJohnsonHunterPetData",
+    "GodJohnsonProfessionData",
+    "GodJohnsonRewardData"
+   ]
+  },
+  {
+   "key": "FasterLoot",
+   "kind": "curse",
+   "id": 261459,
+   "fileId": 10352034,
+   "fileName": "FasterLoot-20261216.zip",
+   "version": "20261216",
+   "folders": [
+    "FasterLoot"
+   ]
+  },
+  {
+   "key": "LayerSwap",
+   "kind": "curse",
+   "id": 1710286,
+   "fileId": 10581146,
+   "fileName": "LayerSwap-1.14.91.zip",
+   "version": "1.14.91",
+   "folders": [
+    "LayerSwap"
+   ]
+  },
+  {
+   "key": "ForeverVisibility",
+   "kind": "curse",
+   "id": 1724751,
+   "fileId": 10432842,
+   "fileName": "ForeverVisibility-0.26.7-minimal.zip",
+   "version": "0.26.7",
+   "folders": [
+    "ForeverVisibility"
+   ]
+  },
+  {
+   "key": "ClearHorizons",
+   "kind": "github",
+   "repo": "zakarulcodes/ClearHorizons",
+   "tag": "v1.1.3",
+   "asset": "ClearHorizons-v1.1.3-forever.zip",
+   "version": "v1.1.3",
+   "folders": [
+    "ClearHorizons"
+   ]
+  },
+  {
+   "key": "Iris",
+   "kind": "curse",
+   "id": 1745976,
+   "fileId": 9193239,
+   "fileName": "Iris-v0.1.0-forever.zip",
+   "version": "0.1.0",
+   "folders": [
+    "Iris"
+   ]
+  },
+  {
+   "key": "Deathskip",
+   "kind": "curse",
+   "id": 1809217,
+   "fileId": 9888513,
+   "fileName": "UnstuckSkipsForever-0.4.33.zip",
+   "version": "0.4.33",
+   "folders": [
+    "UnstuckSkipsForever"
+   ]
+  },
+  {
+   "key": "FindParty",
+   "kind": "inven",
+   "etag": "3bbaff8b:121bf",
+   "lastModified": "Fri, 02 Oct 2026 11:08:59 GMT",
+   "size": "74175",
+   "version": "1.11.1",
+   "folders": [
+    "FindParty"
+   ]
+  },
+  {
+   "key": "MessageQueue",
+   "kind": "inven",
+   "etag": "3bbaff8b:49c0",
+   "lastModified": "Fri, 02 Oct 2026 11:08:59 GMT",
+   "size": "18880",
+   "version": "0.9.4",
+   "folders": [
+    "MessageQueue"
+   ]
+  }
+ ]
+}
