@@ -1,4 +1,4 @@
--- DruidMacros 5.17: 드루이드 한글 매크로 자동 생성 + 단축바 자동 배치 (5.17: 단축바에 남은 낮은 등급 스킬을 최고 등급으로 자동 교체, 추가 칸에도 최고 등급 배치. 5.16: 전투 중 단축바가 사라지던 UI 오염 수정. SetActionBarToggles/MultiActionBar_Update 호출 삭제, 보호 함수는 전투 밖에서만)
+-- DruidMacros 6.0: 드루이드 한글 매크로 자동 생성 + 단축바 자동 배치 (6.0: 필드 PvP 배치. Shift+1 등 뒤 기술, R 곰→강타, Shift+5 곰→야성의 돌진, Shift+E 장신구, V 물약, Shift+G 엉겅퀴 차, Shift+휠 그림자 숨기. 5.17: 단축바에 남은 낮은 등급 스킬을 최고 등급으로 자동 교체, 추가 칸에도 최고 등급 배치. 5.16: 전투 중 단축바가 사라지던 UI 오염 수정. SetActionBarToggles/MultiActionBar_Update 호출 삭제, 보호 함수는 전투 밖에서만)
 local TAG = "|cffff7d0a[드루이드 매크로]|r "
 local function P(msg) print(TAG .. msg) end
 -- 5.16: 전투 중에는 보호된 함수(바인딩, 매크로, 단축바 배치)를 절대 부르지 않는다. 모든 보호 작업 함수는 맨 앞에서 이걸 확인한다.
@@ -87,6 +87,7 @@ local function BuildList()
   -- 5.0: 포에버는 호랑이의 분노 삭제(대신 40레벨 특성 '힘의 전환'(1322605), 5.13부터 표범·숨기 바 7번 칸 = G). 나이트엘프 종족 기술 엘룬의 빛(치명타 +10%, 15초, 3분)을 대신 쓴다
   local cower, dash, prowl = K(8998,"웅크리기"), K(1850,"질주"), K(5215,"숨기")
   local elune = K(1259799,"엘룬의 빛")
+  local meld = K(20580,"그림자 숨기")
   local moonfire, wrath, ff, fff = K(8921,"달빛 섬광"), K(5176,"천벌"), K(770,"요정의 불꽃"), K(16857,"요정의 불꽃(야성)")
   local cat, travel, aquatic = K(768,"표범 변신"), K(783,"치타 변신"), K(1066,"바다표범 변신")
   local bear = K(9634,"광포한 곰 변신") or K(5487,"곰 변신")
@@ -106,33 +107,31 @@ local function BuildList()
     {"DM 치유", T..CAST{{MOS,regrowth},{MOC,ht},{MO,rejuv}}},
     {"DM 버프", T..CAST{{"[mod:ctrl,mod:shift,@mouseover,help,nodead][mod:ctrl,mod:shift,help,nodead][mod:ctrl,mod:shift,@player] ",thorns},{"[help,nodead][@player] ",motw}}}, -- Ctrl+Z 야생의 징표, Ctrl+Shift+Z 가시(바 클릭도 징표)
     {"DM 해제", T..CAST{{MOS,poison},{MO,curse}}},                          -- X: 저주 해제, Shift 독 해제
-    {"DM 부활", T.."/cast [combat,@mouseover,help,dead][combat] "..(rebirth or "환생").."; [@mouseover,help,dead][] 되살리기"}, -- V
+    {"DM 부활", T.."/cast [combat,@mouseover,help,dead][combat] "..(rebirth or "환생").."; [@mouseover,help,dead][] 되살리기"}, -- 6.0: 키 없음(칸 9)
     -- E: 곰. 이미 곰이면 풀고 바로 다시 곰(이동 불가·감속 풀기)
-    {"DME 곰", T..(bear and "/cancelform [form:1,nomod:shift]\n" or "")..CAST{{"[mod:shift,form:1] ",nil,true},{"",BANG(bear)}}.."\n/click [nomod] DruidMacrosBarBear", {"E","SHIFT-E"}},
+    {"DME 곰", T..(bear and "/cancelform [form:1,nomod:shift]\n" or "")..CAST{{"[mod:shift,form:1] ",nil,true},{"",BANG(bear)}}.."\n/click [nomod] DruidMacrosBarBear", {"E"}}, -- 6.0: Shift+E는 장신구
     -- 5.11 Q: 항상 표범(물속도 표범). 이미 표범·바다표범·치타면 풀고 바로 다시 표범. Shift+Q = 수영 중 바다표범, 아니면 치타(여행)
     {"DMQ 표범", T..(cat and ("/cancelform [form:3"..(aquatic and ("/"..FA) or "")..(FT and ("/"..FT) or "")..",nomod:shift]\n") or "")
       ..(((aquatic or travel) and ("/cancelform [form:"..((aquatic and travel and (FA.."/"..FT)) or FA or FT)..",mod:shift]\n") or ""))
       ..CAST{{"[mod:shift,swimming] ",BANG(aquatic)},{"[mod:shift] ",BANG(travel),not travel},{"",BANG(cat)}}
       .."\n/click [mod:shift] DruidMacrosBarOff; [nomod] DruidMacrosBarCat", {"Q","SHIFT-Q"}},
-    {"DMR 강타", "#showtooltip\n/startattack [form:1]\n"..CAST{{"[mod:shift,form:1/3] ",grasp},{"[form:1] ",bash},{"[form:3] ",elune},{"[mod:shift] ",elune},{"",grasp}}, {"R","SHIFT-R"}}, -- R 곰 강타/표범 엘룬의 빛/사람 자연의 손아귀, Shift+R 반대
-    {"DMF 생존기", T..CAST{{"[form:1,mod:shift] ",frenzy},{"[mod:shift] ",innerv},{"[form:1] ",enrage},{"[form:3] ",dash},{"",bark}}, {"F","SHIFT-F"}}, -- F 곰 분노/표범 질주/사람 나무껍질, Shift+F 곰 광포한 재생력/그 외 정신 자극
+    -- 6.0 R: 어느 폼이든 곰 → 한 번 더 강타(기절). Shift+R 자연의 손아귀(폼 상태로 사용 가능)
+    {"DMR 강타", "#showtooltip\n/startattack [form:1]\n"..CAST{{"[mod:shift] ",grasp,true},{"[form:1] ",bash},{"",BANG(bear)}}, {"R","SHIFT-R"}},
+    -- 6.0 F: 곰 격노/표범 질주/사람 나무 껍질. Shift+F: 곰 광포한 재생력/그 외 나무 껍질. Ctrl+F: 곰 나무 껍질/그 외 정신 자극(자신)
+    {"DMF 생존기", T..CAST{{"[form:1,mod:ctrl] ",bark},{"[mod:ctrl,@player] ",innerv,true},{"[form:1,mod:shift] ",frenzy},{"[mod:shift] ",bark},{"[form:1] ",enrage},{"[form:3] ",dash},{"",bark}}, {"F","SHIFT-F","CTRL-F"}},
     {"DM 변신해제", T.."/cancelform", {"F1"}},
-    {"DM 숨기", T..CAST{{"[noform:3] ",BANG(cat)},{"",prowl}}, {"BUTTON3"}}, -- 휠 클릭: 사람·곰이면 표범, 표범이면 숨기, 은신 중 한 번 더 누르면 은신 해제
-    {"DM 섬광곰", (ff and moonfire and bear) and (T.."/cancelform [form:1]\n/castsequence reset=target/combat "..ff..", "..moonfire..", "..bear) or ""},
+    {"DM 숨기", T..CAST{{"[mod:shift] ",meld,true},{"[noform:3] ",BANG(cat)},{"",prowl}}, {"BUTTON3","SHIFT-BUTTON3"}}, -- 휠 클릭: 사람·곰이면 표범, 표범이면 숨기, 은신 중 한 번 더 누르면 은신 해제. 6.0: Shift+휠 그림자 숨기
+    -- 6.0: DM 섬광곰 삭제(사람 1번 = 달빛섬광 주문, 꾹 연타)
+    {"DM 뿌리", roots and (T.."/cancelform [form]\n/cast [@mouseover,harm,nodead][] "..roots.."\n/click DruidMacrosBarOff") or "", {"CTRL-3"}}, -- 사람 3, 어느 폼이든 Ctrl+3(폼 풀고 뿌리). 마우스오버 적 우선
+    -- 아이템은 번호로 쓴다(한글 이름 차이 방지). 가방에 있는 것만 나간다. V 치유 물약(일급→최상급→상급→일반), Shift+V 자유 의지의 물약→자유 행동의 물약
+    {"DM 물약", T.."/use [mod:shift] item:5634\n/use [mod:shift] item:20008\n/use [nomod:shift] item:13446\n/use [nomod:shift] item:3928\n/use [nomod:shift] item:1710\n/use [nomod:shift] item:929"},
+    {"DM 엉겅퀴차", "#showtooltip item:7676\n/use item:7676", {"SHIFT-G"}},
+    {"DM 장신구", "#showtooltip 13\n/use 13\n/use 14", {"SHIFT-E"}},
     {"DM 위상", "/ls swap"},
-    -- 5번 한 칸 합침(표범·은신·곰): 표범은 등 뒤 돌진 → 한 번 더 누르면 칼날 발톱(없으면 할퀴기), 곰은 포효·Shift 야성의 돌진(특성)
-    {"DM 돌진", (function()
-      local b = SA
-      local any = false
-      if (shred or claw) then
-        if charge then b = b.."/cast [form:3,harm,nodead] "..charge.."\n" end
-        b = b.."/cast [form:3] "..(shred or claw).."\n"; any = true
-      end
-      local g = CAST{{"[form:1,mod:shift,harm,nodead] ",bearcharge},{"[form:1] ",growl}}
-      if g ~= "" then b = b..g.."\n"; any = true end
-      return any and b or ""
-    end)()},
-{"DM 표범마무리", (bite or rip) and (SA..CAST{{"[mod:shift] ",rip},{"",bite or rip}}) or ""}, -- 표범 3: 흉포한 이빨, Shift 도려내기
+    -- 6.0 돌진: 5 = 표범 등 뒤 도약 / 곰 이동 불가+시전 방해. Shift+5 = 곰이 아니면 곰, 곰이면 야성의 돌진(끊기, 두 번 누르기).
+    -- 예전의 '돌진 → 칼날 발톱' 한 키는 뺐다: 앞 /cast가 실패하면 다음 /cast가 안 나가는 클라이언트라(5.10) 칼날은 Shift+1·Z로 분리.
+    {"DM 돌진", bearcharge and (T..CAST{{"[form:3,nomod:shift][form:1] ",bearcharge},{"",BANG(bear)}}) or "", {"SHIFT-5"}},
+    {"DM 표범마무리", (bite or rip) and (SA..CAST{{"[mod:shift] ",rip},{"",bite or rip}}) or ""}, -- 표범 3: 흉포한 이빨, Shift 도려내기
   }
   for _, m in ipairs(list) do m[2] = F(m[2]) end
   return list
@@ -167,7 +166,7 @@ end
 
 local ICON = "INV_MISC_QUESTIONMARK"
 local OLD = {"DM8 변신","표범공격","표범변신","곰공격","이동변신","MO회복","MO재생","MO뿌리","요정의불꽃","야생의징표","부활",
-  "DM1 공격","DM2 출혈","DM3 마무리","DM4 요정불꽃","DM5 포효","DM6 회복","DM7 재생","DM8 생존","DM9 숨기질주","DM0 버프","DM- 해제","DM= 부활","DM 곰포효","DM 돌진발톱","DM 칼날할퀴기"} -- 5.8/5.10: 옛 이름은 지운다
+  "DM1 공격","DM2 출혈","DM3 마무리","DM4 요정불꽃","DM5 포효","DM6 회복","DM7 재생","DM8 생존","DM9 숨기질주","DM0 버프","DM- 해제","DM= 부활","DM 곰포효","DM 돌진발톱","DM 칼날할퀴기","DM 섬광곰"} -- 6.0 섬광곰 삭제. 5.8/5.10: 옛 이름은 지운다
 -- 1~12 기본바, 73~84 표범, 85~96 숨기, 97~108 곰, 109~120 달빛야수
 local FORM_BASES = {0, 72, 84, 96, 108}
 local KEYS = {"1","2","3","4","5","6","7","8","9","0","-","="} -- 칸 이름(도움말·이전 버전 호환)
@@ -175,6 +174,9 @@ local KEYS = {"1","2","3","4","5","6","7","8","9","0","-","="} -- 칸 이름(도
 local SLOT_BIND = {"1","2","3","4","5","T","G","Z",false,false,"X","V"}
 -- 5.11: 칸 8 전투(별빛섬광/칼날/가르기)는 Z. 버프(칸 10)는 Ctrl+Z / Ctrl+Shift+Z. C는 비움(캐릭터 창).
 local FAR_KEYS = {"6","7","8","9","0","-","="}
+-- 6.0: Shift+숫자·글자 예외. 문자열 = 그 명령에 묶기, false = 여기서 안 묶음(매크로·주문 키로 BindKeys가 묶음)
+-- Shift+1 = 칸 8(표범 칼날 발톱, 은신 찢어발기기, 곰 휘둘러치기, 사람 별빛섬광). 주문이라 꾹 연타됨.
+local SHIFT_BIND = {["1"]="ACTIONBUTTON8", ["5"]=false, ["G"]=false, ["Z"]=false}
 local OLD_KEYS = {"C"} -- 5.8~5.10 C=칸8. 비움 (G는 5.13부터 칸 7이라 여기서 뺌)
 local function BindSlotKeys()
   if InCombat() then return false end -- 5.16
@@ -197,7 +199,9 @@ local function BindSlotKeys()
     if key then
       local cmd = "ACTIONBUTTON"..i
       if GetBindingAction(key) ~= cmd then SetBinding(key, cmd); changed = true end
-      if GetBindingAction("SHIFT-"..key) ~= cmd then SetBinding("SHIFT-"..key, cmd); changed = true end
+      local sc = SHIFT_BIND[key]
+      if sc == nil then sc = cmd end
+      if sc and GetBindingAction("SHIFT-"..key) ~= sc then SetBinding("SHIFT-"..key, sc); changed = true end
     end
   end
   -- Ctrl+T = 치유의 손길(DM 치유 매크로의 [mod:ctrl])
@@ -365,7 +369,7 @@ local function ClearAll()
 end
 
 -- 5.8: 모든 폼 바에 같은 칸으로 놓는 매크로(칸 번호 → 이름). 1~5·8은 폼마다 달라서 아래 SPELLBARS가 맡는다.
-local COMMON = {[6]="DM 치유", [10]="DM 버프", [11]="DM 해제", [12]="DM 부활"}
+local COMMON = {[6]="DM 치유", [10]="DM 버프", [11]="DM 해제", [12]="DM 물약"} -- 6.0: V(칸 12) = 물약, 부활은 키 없는 칸 9
 local function PlaceAll()
   if InCombat() then return end -- 5.16
   for slot, name in pairs(COMMON) do
@@ -376,6 +380,9 @@ local function PlaceAll()
       end
     end
   end
+  -- 6.0: 부활은 사람 바 9번(키 없음)에, 비어 있을 때만. 차 있으면 PlaceExtras가 다른 보이는 칸에 넣는다
+  local ri = GetMacroIndexByName("DM 부활")
+  if ri and ri > 0 and not HasAction(9) then PickupMacro(ri); PlaceAction(9); ClearCursor() end
   -- 1~5와 T/G/Z/X/V만 단축바에 연결(6~0, -, = 와 C는 전투 키에서 제외)
   if BindSlotKeys() then SaveB() end
 end
@@ -383,10 +390,10 @@ end
 -- 꾹 누르기(연속 시전)는 매크로에선 안 되므로, 연타 스킬은 폼별 단축바에 주문을 직접 올린다.
 -- {단축바 시작, {칸번호 = 주문ID}}
 local SPELLBARS = {
-  {0,   {[1]="DM 섬광곰", [2]=5176, [3]=339,   [4]=770,   [5]=2637, [8]=2912}},  -- 사람: 섬광곰 천벌 뿌리 요정불꽃 겨울잠 / 8 별빛섬광(20렙)
-  {72,  {[1]=1082, [2]=1822, [3]="DM 표범마무리", [4]={16857,770}, [5]="DM 돌진", [7]=1322605, [8]=5221}},    -- 5.10: 1할퀴기(꾹 연타) 2갈퀴 3이빨(Shift 도려내기) 4요정불꽃 5돌진→칼날 7힘의 전환(G, 5.13) 8칼날(Z). 칼날→할퀴기 매크로는 포에버에서 할퀴기가 안 나가 제거
-  {84,  {[1]={9005,6785,5221,1082}, [2]={{9005,6785},1822,1082}, [3]={5221,1082}, [4]={16857,770}, [5]="DM 돌진", [7]=1322605, [8]=1822}},    -- 숨기: 1 암습(36렙)·없으면 찢어발기기(32렙) 2 찢어발기기(암습 배운 뒤)·그 전엔 갈퀴 3 칼날발톱 7 힘의 전환(G) 8 갈퀴
-  {96,  {[1]=6807, [2]=779, [3]=99, [4]={16857,770}, [5]={{{1238122,16979},"DM 돌진"},6795}, [7]={1238070,1238069,407995}, [8]=1328617}}, -- 곰: 1후려치기 2휘둘러치기 3위협의 포효 4요정불꽃 5포효(특성 찍으면 Shift 야성의 돌진) 7원시의 이빨(G, 5.14, 배운 최고 등급) 8가르기(특성)
+  {0,   {[1]=8921, [2]=5176, [3]="DM 뿌리", [4]=770, [5]=2637, [8]=2912}},  -- 사람: 달빛섬광 천벌 뿌리 요정불꽃 겨울잠 / 8 별빛섬광
+  {72,  {[1]=1082, [2]=1822, [3]="DM 표범마무리", [4]={16857,770}, [5]={{{1238122,16979},"DM 돌진"},5221,1082}, [7]=1322605, [8]=5221}},    -- 표범: 1할퀴기 2갈퀴 3이빨(Shift 도려내기) 4요정불꽃 5야성의 돌진 7힘의 전환(G) 8칼날 발톱(Shift+1·Z)
+  {84,  {[1]={9005,6785,5221,1082}, [2]={{9005,6785},1822,1082}, [3]={5221,1082}, [4]={5225,16857,770}, [5]={{{1238122,16979},"DM 돌진"},5221,1082}, [7]=1259799, [8]={6785,5221,1082}}},    -- 은신: 1암습 2찢어발기기 3칼날 발톱 4인간형 추적(은신 안 풀림) 5돌진 7엘룬의 빛(G, 은신 안 풀림) 8찢어발기기(Shift+1·Z)
+  {96,  {[1]=6807, [2]={1328617,779}, [3]=99, [4]={16857,770}, [5]={{{1238122,16979},"DM 돌진"},6795}, [7]=6795, [8]=779}}, -- 곰: 1후려치기 2가르기(특성, 없으면 휘둘러치기) 3위협의 포효 4요정불꽃 5야성의 돌진(끊기) 7포효(G) 8휘둘러치기(Shift+1·Z). 6.0: 원시 이빨 뺌(특성 안 찍음)
   {108, {[1]=5176, [2]=8921, [3]=339,   [4]=770,   [5]=2637}},              -- 달빛야수
 }
 -- 5.17: 같은 이름 주문 중 최고 등급(패시브·다른 특성 제외). 기본은 마지막 항목이 최고 등급이고,
@@ -515,7 +522,7 @@ local function Restore()
   P("원래 단축바 배치로 되돌렸어요.")
 end
 
-local BINDV = 11 -- 5.13: 표범·숨기 G(칸 7) 힘의 전환. 5.14: 같은 G에 곰 원시의 이빨 배치(키 변경 없음, BINDV 유지). 10=5.11 Q 항상 표범, Shift+Q 수영=바다표범/아니면 여행, Z=전투, Ctrl+Z 버프
+local BINDV = 12 -- 6.0: 필드 PvP 키(Shift+1 칸 8, Shift+5 끊기, Ctrl+3 뿌리, Shift+E 장신구, Shift+G 엉겅퀴 차, Shift+Z 엘룬의 빛, Ctrl+F, Shift+휠, Shift+Tab 적 플레이어). 11=5.13 G 힘의 전환
 local function BindKeys(force)
   if InCombat() then return end -- 5.16
   -- 4.3: 지도는 ` 키(사용자 요청). M도 그대로 둔다
@@ -530,16 +537,20 @@ local function BindKeys(force)
   for _, m in ipairs(BuildList()) do
     if m[3] then for _, key in ipairs(m[3]) do SetBindingMacro(key, m[1]) end end
   end
+  -- 6.0: 엘룬의 빛은 매크로 없이 주문을 바로 묶는다. Shift+Tab은 몹을 건너뛰고 적 플레이어만 고른다
+  if Known(1259799) and SetBindingSpell then pcall(SetBindingSpell, "SHIFT-Z", N(1259799, "엘룬의 빛"))
+  elseif GetBindingAction("SHIFT-Z") == "" then SetBinding("SHIFT-Z", "ACTIONBUTTON8") end
+  pcall(SetBinding, "SHIFT-TAB", "TARGETNEARESTENEMYPLAYER")
   SaveB()
   local first = DruidMacrosDB.bindv ~= BINDV
   DruidMacrosDB.bindv = BINDV
   if first then
     PlaceAll(); PlaceSpells()
-    P("레벨에 맞춘 배치로 바꿨어요. 아직 안 배운 스킬은 배우면 자동으로 켜져요.")
-    P("전투 키는 WASD 근처에 있어요. 1~5는 꾹 누르면 연타돼요.")
-    P("표범 1할퀴기 2갈퀴 3이빨(Shift 도려내기) 4요정불꽃 5돌진→칼날 G힘의 전환 Z칼날발톱  /  곰 1후려치기 2휘둘러치기 3위협의 포효 5포효(Shift 돌진) G 원시의 이빨 Z가르기")
-    P("Q 항상 표범(이미 변신 중이면 풀고 다시)  Shift+Q 수영 중 바다표범, 아니면 치타  E 곰  R 곰 강타·표범 엘룬의 빛·사람 자연의 손아귀(Shift+R 반대)  F 분노·질주·나무껍질(Shift 광포한 재생력·정신 자극)  F1 변신해제  휠 클릭 숨기")
-    P("T 회복(Shift 재생, Ctrl 치유의 손길)  Z 사람 별빛섬광·표범 칼날발톱·곰 가르기  Ctrl+Z 야생의 징표  Ctrl+Shift+Z 가시  X 저주 해제(Shift 독 해제)  V 환생·되살리기")
+    P("필드 PvP 배치로 바꿨어요. (6.0)")
+    P("은신: 1 암습  Shift+1·2 찢어발기기  4 인간형 추적  G 엘룬의 빛  |  휠 클릭 숨기  Shift+휠 그림자 숨기")
+    P("표범: 1 할퀴기  Shift+1·Z 칼날 발톱  2 갈퀴  3 이빨(Shift 도려내기)  4 요정불꽃  5 돌진  G 힘의 전환  Shift+G 엉겅퀴 차  F 질주  Shift+Z 엘룬의 빛")
+    P("곰: 1 후려치기  2 가르기  5 야성의 돌진(끊기)  R 강타  F 격노(Shift 광포한 재생력)  |  다른 폼에서 R·Shift+5는 먼저 곰, 한 번 더 누르면 강타·돌진")
+    P("공통: Shift+R 자연의 손아귀  Shift+F 나무 껍질(곰은 Ctrl+F)  Shift+E 장신구  V 치유 물약(Shift 자유 의지의 물약)  T 회복  Ctrl+3 뿌리  X 저주(Shift 독)  Shift+Tab 적 플레이어")
   end
 end
 
@@ -572,6 +583,15 @@ local function PlaceExtras()
       if slot >= 49 and HasAction(slot) and not Protected(slot) then PickupAction(slot); ClearCursor() end
     end
     DruidMacrosDB.extrav = EXV
+  end
+  -- 6.0: 특성을 바꿔 없어진 특성 기술(원시 이빨 등)이 추가 칸에 회색으로 남아 있으면 뺀다
+  for _, slot in ipairs(EXTRA_SLOTS) do
+    local okT, tt, tid = pcall(GetActionInfo, slot)
+    if okT and tt == "spell" and tid then
+      for _, x in ipairs({407995,1238069,1238070,1328617,414644,1235827,1238122,414924,1322605}) do
+        if tid == x and not Known(x) then PickupAction(slot); ClearCursor(); break end
+      end
+    end
   end
   -- 칸에 든 것의 키(주문은 이름, 매크로·아이템은 번호)
   local function ActKey(slot)
@@ -614,7 +634,7 @@ local function PlaceExtras()
   for _, mid in ipairs(WantMounts()) do
     if not have["mount:"..mid] then have["mount:"..mid] = true; want[#want+1] = {"mount", mid} end
   end
-  for _, mn in ipairs({"DM 섬광곰", "DM 위상"}) do
+  for _, mn in ipairs({"DM 부활", "DM 위상"}) do
     local mi = GetMacroIndexByName(mn)
     if mi and mi > 0 and not have["macro:"..mi] then have["macro:"..mi] = true; want[#want+1] = {"macro", mi} end
   end
